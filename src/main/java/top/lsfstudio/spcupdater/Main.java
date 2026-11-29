@@ -800,6 +800,13 @@ public final class Main {
         Git.Result pull = Git.run(client, "-c", "pull.rebase=false", "pull", "--no-rebase", "--no-edit");
         if (!pull.ok()) {
             Ui.println();
+            Ui.println("  " + Ui.yellow("git pull 失败，先尝试只把 mods 恢复为上游版本（不影响玩家配置）..."));
+            if (recoverMods(upstream)) {
+                pull = Git.run(client, "-c", "pull.rebase=false", "pull", "--no-rebase", "--no-edit");
+            }
+        }
+        if (!pull.ok()) {
+            Ui.println();
             Ui.println("  " + Ui.yellow("git pull 失败，尝试清理冲突文件后重试..."));
             List<String> retry = Git.conflicts(pull.lines());
             if (retry.isEmpty()) {
@@ -848,6 +855,39 @@ public final class Main {
         return false;
     }
 
+    /**
+     * 常见 pull 冲突来自 mods/：merge --abort → fetch → checkout 上游的 mods/，
+     * 只覆盖 mods，不动 config 等玩家配置。
+     */
+    private boolean recoverMods(String upstream) {
+        Git.run(client, "merge", "--abort");
+        Git.Result fetch = Git.run(client, "fetch", "--prune");
+        if (!fetch.ok()) {
+            return false;
+        }
+        String target = upstream;
+        if (target == null || target.isBlank()) {
+            target = Git.upstream(client);
+        }
+        if (target == null || target.isBlank()) {
+            return false;
+        }
+        if (!Files.isDirectory(client.resolve("mods"))) {
+            return false;
+        }
+        Git.Result checkout = Git.run(client, "checkout", target, "--", "mods");
+        if (!checkout.ok()) {
+            showOutput(checkout, "恢复 mods 失败：");
+            return false;
+        }
+        // 本地如果已经提交过 mods 改动，先把这个“恢复”提交掉，pull 时 mods 才能干净合并
+        Git.Result staged = Git.run(client, "status", "--porcelain", "--", "mods");
+        if (staged.ok() && staged.lines().stream().anyMatch(line -> !line.isBlank())) {
+            Git.run(client, "commit", "-m", "同步 mods 到上游版本", "--", "mods");
+        }
+        Ui.println("  " + Ui.green("mods 已恢复为上游版本。"));
+        return true;
+    }
     /**
      * 无法自动处理的更新异常：强制把客户端同步到上游。
      * 会丢弃本地未提交的改动（git reset --hard），但不会删除被 .gitignore 忽略的文件（如 update.exe）。
