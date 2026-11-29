@@ -803,7 +803,13 @@ public final class Main {
             Ui.println("  " + Ui.yellow("git pull 失败，尝试清理冲突文件后重试..."));
             List<String> retry = Git.conflicts(pull.lines());
             if (retry.isEmpty()) {
-                showOutput(pull, "无法自动判断冲突文件，请手动处理：");
+                showOutput(pull, "无法自动判断冲突文件：");
+                if (autoMode || Ui.confirm("是否强制同步到上游？会丢弃本地未提交的改动 (y/n)")) {
+                    if (forceSyncToUpstream(upstream)) {
+                        returnHome();
+                        return false;
+                    }
+                }
                 pcl.relock();
                 returnHome();
                 return false;
@@ -815,7 +821,18 @@ public final class Main {
             pull = Git.run(client, "-c", "pull.rebase=false", "pull", "--no-rebase", "--no-edit");
         }
         if (!pull.ok()) {
-            showOutput(pull, "更新失败，请手动处理：");
+            showOutput(pull, "更新失败：");
+            boolean doForce;
+            if (autoMode) {
+                Ui.println("  自动模式：强制同步到上游。");
+                doForce = true;
+            } else {
+                doForce = Ui.confirm("更新失败且无法自动处理，是否强制同步到上游？会丢弃本地未提交的改动 (y/n)");
+            }
+            if (doForce && forceSyncToUpstream(upstream)) {
+                returnHome();
+                return false;
+            }
             pcl.relock();
             returnHome();
             return false;
@@ -831,6 +848,36 @@ public final class Main {
         return false;
     }
 
+    /**
+     * 无法自动处理的更新异常：强制把客户端同步到上游。
+     * 会丢弃本地未提交的改动（git reset --hard），但不会删除被 .gitignore 忽略的文件（如 update.exe）。
+     */
+    private boolean forceSyncToUpstream(String upstream) {
+        String target = upstream;
+        if (target == null || target.isBlank()) {
+            target = Git.upstream(client);
+        }
+        Ui.println();
+        Ui.println("  正在强制同步到上游：" + Ui.gray(String.valueOf(target)));
+        pcl.unlock();
+        Git.Result fetch = Git.run(client, "fetch", "--prune");
+        if (!fetch.ok()) {
+            showOutput(fetch, "git fetch 失败，无法强制同步：");
+            pcl.relock();
+            return false;
+        }
+        Git.Result reset = Git.run(client, "reset", "--hard", target);
+        if (!reset.ok()) {
+            showOutput(reset, "git reset --hard 失败：");
+            pcl.relock();
+            return false;
+        }
+        Git.run(client, "clean", "-fd");
+        pcl.relock();
+        Ui.println("  " + Ui.green("已强制同步到上游。"));
+        Ui.println("  当前提交：" + Git.shortHash(client, "HEAD") + "  " + Ui.gray(Git.subject(client, "HEAD")));
+        return true;
+    }
     private static String describeChange(Git.FileChange change) {
         String type = change.type();
         String label;
@@ -1019,6 +1066,7 @@ public final class Main {
 
     /** CLI：update [-y]，直接跑一遍客户端更新，结束后把新版本 updater 拉起来。 */
     private void runCliUpdate() {
+        Git.startReadyMonitor();
         if (!Git.available()) {
             System.err.println("未找到 git");
             System.exit(1);

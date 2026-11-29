@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 public final class Git {
 
     private static volatile boolean gitReady;
+    private static volatile boolean monitorStarted;
     private static volatile boolean gitFailed;
     private static volatile String gitExecutable = "git";
     private static volatile String gitDisplayPath = "";
@@ -35,9 +36,10 @@ public final class Git {
 
     /** 后台等待启动器写出 Git 就绪状态（系统 Git 或已释放的 MinGit）。 */
     public static void startReadyMonitor() {
-        if (gitReady) {
+        if (gitReady || monitorStarted) {
             return;
         }
+        monitorStarted = true;
         Thread thread = new Thread(() -> {
             Result probe = run(Path.of("."), "--version");
             if (probe.ok() && probe.first().startsWith("git version")) {
