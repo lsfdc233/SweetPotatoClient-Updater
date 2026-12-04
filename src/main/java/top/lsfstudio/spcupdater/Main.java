@@ -745,6 +745,13 @@ public final class Main {
                 conflicts.add(path);
             }
         }
+        Path javaHome = Path.of(System.getProperty("java.home")).toAbsolutePath().normalize();
+        boolean jdkLocked = false;
+        if (javaHome.startsWith(client.toAbsolutePath().normalize())) {
+            String rel = client.toAbsolutePath().normalize().relativize(javaHome).toString().replace('\\', '/');
+            String prefix = rel + "/";
+            jdkLocked = incoming.stream().anyMatch(path -> path.startsWith(prefix) || path.contains("jdk-"));
+        }
         String updaterRel = updaterRelativePath();
         boolean updaterInIncoming = updaterRel != null
                 && incoming.stream().anyMatch(path -> path.equalsIgnoreCase(updaterRel));
@@ -764,6 +771,10 @@ public final class Main {
                 Ui.println("    " + Ui.gray("... 其余 " + (conflicts.size() - shown) + " 项省略"));
             }
         }
+        if (jdkLocked) {
+            Ui.println();
+            Ui.println("  " + Ui.yellow("本次更新包含正在使用的 JDK，将在本进程退出后由助手完成更新并重启。"));
+        }
         if (updaterInIncoming) {
             Ui.println();
             Ui.println("  " + Ui.yellow("本次更新包含更新器自身（" + updaterRel + "），将通过热替换完成。"));
@@ -775,6 +786,9 @@ public final class Main {
             return false;
         }
 
+        if (jdkLocked) {
+            return deferGitUpdate();
+        }
         if (updaterInIncoming) {
             if (autoMode) {
                 // 自动模式（已经从 update.exe.old 启动）：update.exe 路径已让出，继续普通 pull
@@ -855,6 +869,33 @@ public final class Main {
         return false;
     }
 
+    /** 更新会覆盖正在运行的 JDK：退出，让 C# 助手在 JDK 解锁后 pull/强制同步并重启。 */
+    private boolean deferGitUpdate() {
+        try {
+            Path exe = Launcher.selfExe();
+            if (exe == null) {
+                Ui.println(Ui.red("  无法定位当前 update.exe，无法延迟更新。"));
+                returnHome();
+                return false;
+            }
+            Path helper = createApplyHelper(exe);
+            ProcessBuilder builder = new ProcessBuilder(
+                    helper.toString(),
+                    "--deferred-git",
+                    client.toString(),
+                    String.valueOf(launcherPid()),
+                    exe.toString());
+            builder.directory(client.toFile());
+            builder.inheritIO();
+            Git.applyIdentity(builder);
+            builder.start();
+            return true;
+        } catch (Exception e) {
+            Ui.println(Ui.red("  启动延迟更新助手失败：" + e.getMessage()));
+            returnHome();
+            return false;
+        }
+    }
     /**
      * 常见 pull 冲突来自 mods/：merge --abort → fetch → checkout 上游的 mods/，
      * 只覆盖 mods，不动 config 等玩家配置。

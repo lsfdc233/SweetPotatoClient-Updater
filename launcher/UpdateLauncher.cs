@@ -135,6 +135,11 @@ internal static class UpdateLauncher
                 ClearConsoleBuffer();
                 return 0;
             }
+            if (args != null && args.Length >= 4
+                && string.Equals(args[0], "--deferred-git", StringComparison.OrdinalIgnoreCase))
+            {
+                return DeferredGit(args[1], args[2], args[3]);
+            }
             if (args != null && args.Length >= 5
                 && string.Equals(args[0], "--apply-update-pull", StringComparison.OrdinalIgnoreCase))
             {
@@ -778,6 +783,98 @@ internal static class UpdateLauncher
             // 忽略
         }
         return "git";
+    }
+    /// <summary>等旧进程退出后，在 JDK 解锁状态下完成 pull（必要时 mods 恢复/强制同步），再重启更新器。</summary>
+    private static int DeferredGit(string repoDir, string launcherPidText, string exePath)
+    {
+        int pid;
+        int.TryParse(launcherPidText, out pid);
+        DateTime deadline = DateTime.UtcNow.AddSeconds(180);
+        while (pid > 0 && ProcessExists(pid) && DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(200);
+        }
+
+        string git = ResolveGitExecutable();
+        Console.WriteLine("正在完成客户端更新...");
+        int code = RunGit(git, repoDir, "-c", "pull.rebase=false", "pull", "--no-rebase", "--no-edit");
+        if (code != 0)
+        {
+            RunGit(git, repoDir, "merge", "--abort");
+            RunGit(git, repoDir, "fetch", "--prune");
+            string upstream = RunGitCapture(git, repoDir, "rev-parse", "--abbrev-ref", "@{u}").Trim();
+            if (string.IsNullOrEmpty(upstream) || upstream.Contains(" "))
+            {
+                upstream = "origin/main";
+            }
+            if (Directory.Exists(Path.Combine(repoDir, "mods")))
+            {
+                RunGit(git, repoDir, "checkout", upstream, "--", "mods");
+            }
+            code = RunGit(git, repoDir, "-c", "pull.rebase=false", "pull", "--no-rebase", "--no-edit");
+            if (code != 0)
+            {
+                Console.WriteLine("pull 仍失败，强制同步到上游...");
+                RunGit(git, repoDir, "fetch", "--prune");
+                RunGit(git, repoDir, "reset", "--hard", upstream);
+                RunGit(git, repoDir, "clean", "-fd");
+            }
+        }
+
+        if (File.Exists(exePath))
+        {
+            ProcessStartInfo start = new ProcessStartInfo(exePath);
+            start.UseShellExecute = false;
+            start.WorkingDirectory = repoDir;
+            Process.Start(start);
+        }
+        return 0;
+    }
+
+    private static int RunGit(string git, string repoDir, params string[] arguments)
+    {
+        try
+        {
+            ProcessStartInfo info = new ProcessStartInfo(git);
+            info.Arguments = string.Join(" ", arguments);
+            info.WorkingDirectory = repoDir;
+            info.UseShellExecute = false;
+            info.EnvironmentVariables["GIT_TERMINAL_PROMPT"] = "0";
+            using (Process process = Process.Start(info))
+            {
+                process.WaitForExit();
+                return process.ExitCode;
+            }
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine("[SweetPotatoClient-Updater] git 执行失败：" + e.Message);
+            return -1;
+        }
+    }
+
+    private static string RunGitCapture(string git, string repoDir, params string[] arguments)
+    {
+        try
+        {
+            ProcessStartInfo info = new ProcessStartInfo(git);
+            info.Arguments = string.Join(" ", arguments);
+            info.WorkingDirectory = repoDir;
+            info.UseShellExecute = false;
+            info.RedirectStandardOutput = true;
+            info.RedirectStandardError = true;
+            info.EnvironmentVariables["GIT_TERMINAL_PROMPT"] = "0";
+            using (Process process = Process.Start(info))
+            {
+                string output = process.StandardOutput.ReadToEnd();
+                process.WaitForExit();
+                return output;
+            }
+        }
+        catch (Exception)
+        {
+            return string.Empty;
+        }
     }
     private static int ApplyUpdateWithPull(string sourcePath, string targetPath, string launcherPidText, string repoDir)
     {
