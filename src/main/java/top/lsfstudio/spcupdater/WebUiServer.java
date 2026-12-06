@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -47,8 +48,14 @@ public final class WebUiServer implements AutoCloseable {
     private static final Pattern FIELD = Pattern.compile("\"([A-Za-z0-9_]+)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
     private static final int MAX_LOG_LINES = 600;
     private static final Pattern MOJANG_ID = Pattern.compile("\"id\"\\s*:\\s*\"([0-9a-fA-F]+)\"");
+    private static final Pattern TEXTURE_VALUE = Pattern.compile("\"value\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern SKIN_URL = Pattern.compile(
+            "\"SKIN\"\\s*:\\s*\\{[^}]*?\"url\"\\s*:\\s*\"([^\"]+)\"",
+            Pattern.DOTALL
+    );
     private static final HttpClient AVATAR_HTTP = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
+            .version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(8))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
@@ -74,7 +81,7 @@ public final class WebUiServer implements AutoCloseable {
     private volatile long userEnvCacheAt;
     private volatile RepoState repoState = RepoState.loading();
     private final AtomicBoolean repoLoading = new AtomicBoolean();
-    private final Map<String, AvatarData> avatarCache = new ConcurrentHashMap<>();
+    private final Map<String, SkinData> avatarCache = new ConcurrentHashMap<>();
 
     public WebUiServer(Main app, boolean openBrowser) throws IOException {
         this.app = app;
@@ -250,8 +257,8 @@ public final class WebUiServer implements AutoCloseable {
                 handlePlayerName(exchange);
                 return;
             }
-            if ("/api/player-avatar".equals(path) && "GET".equalsIgnoreCase(exchange.getRequestMethod())) {
-                handlePlayerAvatar(exchange);
+            if ("/api/player-skin".equals(path) && "GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                handlePlayerSkin(exchange);
                 return;
             }
             if ("/api/refresh".equals(path) && "POST".equalsIgnoreCase(exchange.getRequestMethod())) {
@@ -278,8 +285,8 @@ public final class WebUiServer implements AutoCloseable {
         }
     }
 
-    /** Mozilla UUID -> Crafatar 高清头像；失败由前端回退 Steve。 */
-    private void handlePlayerAvatar(HttpExchange exchange) throws IOException {
+    /** 代理 Mojang 官方皮肤 PNG；前端 canvas 裁成 128px 头像。 */
+    private void handlePlayerSkin(HttpExchange exchange) throws IOException {
         String query = exchange.getRequestURI().getRawQuery();
         String name = "";
         if (query != null) {
@@ -297,27 +304,27 @@ public final class WebUiServer implements AutoCloseable {
             exchange.close();
             return;
         }
-        AvatarData avatar = avatarCache.get(name.toLowerCase(Locale.ROOT));
-        if (avatar == null) {
-            avatar = fetchAvatar(name);
-            if (avatar != null) {
-                avatarCache.put(name.toLowerCase(Locale.ROOT), avatar);
+        SkinData skin = avatarCache.get(name.toLowerCase(Locale.ROOT));
+        if (skin == null) {
+            skin = fetchSkin(name);
+            if (skin != null) {
+                avatarCache.put(name.toLowerCase(Locale.ROOT), skin);
             }
         }
-        if (avatar == null) {
+        if (skin == null) {
             exchange.sendResponseHeaders(404, -1);
             exchange.close();
             return;
         }
-        exchange.getResponseHeaders().set("Content-Type", avatar.type());
+        exchange.getResponseHeaders().set("Content-Type", skin.type());
         exchange.getResponseHeaders().set("Cache-Control", "public, max-age=3600");
-        exchange.sendResponseHeaders(200, avatar.bytes().length);
+        exchange.sendResponseHeaders(200, skin.bytes().length);
         try (OutputStream output = exchange.getResponseBody()) {
-            output.write(avatar.bytes());
+            output.write(skin.bytes());
         }
     }
 
-    private AvatarData fetchAvatar(String name) {
+    private SkinData fetchSkin(String name) {
         try {
             String encodedName = URLEncoder.encode(name, StandardCharsets.UTF_8);
             HttpRequest profileRequest = HttpRequest.newBuilder(
@@ -331,13 +338,36 @@ public final class WebUiServer implements AutoCloseable {
             if (profileResponse.statusCode() != 200) {
                 return null;
             }
-            Matcher matcher = MOJANG_ID.matcher(profileResponse.body());
-            if (!matcher.find()) {
+            Matcher idMatcher = MOJANG_ID.matcher(profileResponse.body());
+            if (!idMatcher.find()) {
                 return null;
             }
-            String uuid = matcher.group(1);
-            HttpRequest imageRequest = HttpRequest.newBuilder(URI.create(
-                            "https://crafatar.com/avatars/" + uuid + "?size=128&overlay"))
+            String uuid = idMatcher.group(1);
+
+            HttpRequest sessionRequest = HttpRequest.newBuilder(URI.create(
+                            "https://sessionserver.mojang.com/session/minecraft/profile/" + uuid))
+                    .timeout(Duration.ofSeconds(8))
+                    .header("User-Agent", "SweetPotatoClient-Manager/" + UpdaterInfo.VERSION)
+                    .GET()
+                    .build();
+            HttpResponse<String> sessionResponse = AVATAR_HTTP.send(
+                    sessionRequest, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (sessionResponse.statusCode() != 200) {
+                return null;
+            }
+            Matcher valueMatcher = TEXTURE_VALUE.matcher(sessionResponse.body());
+            if (!valueMatcher.find()) {
+                return null;
+            }
+            String decoded = new String(
+                    Base64.getDecoder().decode(valueMatcher.group(1)),
+                    StandardCharsets.UTF_8
+            );
+            Matcher skinMatcher = SKIN_URL.matcher(decoded);
+            if (!skinMatcher.find()) {
+                return null;
+            }
+            HttpRequest imageRequest = HttpRequest.newBuilder(URI.create(skinMatcher.group(1)))
                     .timeout(Duration.ofSeconds(8))
                     .header("User-Agent", "SweetPotatoClient-Manager/" + UpdaterInfo.VERSION)
                     .GET()
@@ -348,15 +378,14 @@ public final class WebUiServer implements AutoCloseable {
                 return null;
             }
             String type = imageResponse.headers().firstValue("Content-Type").orElse("image/png");
-            return new AvatarData(imageResponse.body(), type);
+            return new SkinData(imageResponse.body(), type);
         } catch (Exception e) {
             return null;
         }
     }
 
-    private record AvatarData(byte[] bytes, String type) {
+    private record SkinData(byte[] bytes, String type) {
     }
-
     /** 只检查、不修改工作区；返回版本、提交日志或 Release 说明。 */
     private void handleUpdateCheck(HttpExchange exchange) throws IOException {
         if (tasks.running()) {

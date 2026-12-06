@@ -43,7 +43,7 @@ WebUI 默认在 `127.0.0.1` 的随机端口启动，仅本机可访问，并在�
 
 - 首页欢迎语：`欢迎！玩家名`
 - boot / index 显示玩家信息卡：头像 + 玩家名
-- 头像优先通过 Mojang API 获取 UUID，再加载高清头像；失败时使用内置 Steve 头像
+- 头像通过 Mojang API 获取 UUID 和官方皮肤纹理，由前端 canvas 裁出 128px 头像；失败时使用内置 Steve 头像
 - 变量不存在时，boot.html / index.html 加载完成后弹窗提醒并可直接保存
 - Manager 没有 Git 用户身份时，内置身份名字使用该玩家名，邮箱保持
   `no-reply@lsfstudio.top`

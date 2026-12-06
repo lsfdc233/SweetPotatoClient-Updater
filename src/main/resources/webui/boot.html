@@ -265,12 +265,36 @@ label{display:block;font-size:10.5px;font-weight:800;letter-spacing:.4px;color:v
     };
     target.src = "/steve.webp";
     if (!current) return;
-    const candidate = "/api/player-avatar?name=" + encodeURIComponent(current);
-    const probe = new Image();
-    probe.onload = () => {
-      if (target.dataset.playerName === current) target.src = candidate;
-    };
-    probe.src = candidate;
+    try {
+      const response = await fetch(
+        "/api/player-skin?name=" + encodeURIComponent(current),
+        { cache: "no-store" }
+      );
+      if (!response.ok) return;
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const skin = new Image();
+      skin.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = 128;
+          canvas.height = 128;
+          const context = canvas.getContext("2d");
+          context.imageSmoothingEnabled = false;
+          context.drawImage(skin, 8, 8, 8, 8, 0, 0, 128, 128);
+          context.drawImage(skin, 40, 8, 8, 8, 0, 0, 128, 128);
+          if (target.dataset.playerName === current) {
+            target.src = canvas.toDataURL("image/png");
+          }
+        } finally {
+          URL.revokeObjectURL(objectUrl);
+        }
+      };
+      skin.onerror = () => URL.revokeObjectURL(objectUrl);
+      skin.src = objectUrl;
+    } catch (_) {
+      // 离线/无正版账号时保留 Steve
+    }
   }
 
   function updatePlayer(data) {
