@@ -119,6 +119,10 @@ public final class Main {
      * 都不满足时提示用户输入路径或 install（文件选择器 + git clone）。
      */
     private Path resolveClientPath() {
+        if (!Git.ready()) {
+            Git.startReadyMonitor();
+            Git.awaitReady(30_000L);
+        }
         if (explicitClient != null) {
             Path explicit = explicitClient.toAbsolutePath().normalize();
             if (isUsableClient(explicit) || isClientDir(explicit)) {
