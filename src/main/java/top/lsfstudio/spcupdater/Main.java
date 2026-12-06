@@ -150,15 +150,20 @@ public final class Main {
 
         Path envClient = null;
         String envPath = System.getenv("SweetPotatoClient_PATH");
-        if (envPath == null || envPath.isBlank()) {
-            envPath = queryUserEnvironment("SweetPotatoClient_PATH");
-        }
         if (envPath != null && !envPath.isBlank()) {
-            Path fromEnv = Path.of(envPath).toAbsolutePath().normalize();
-            if (Files.isDirectory(fromEnv) && isUsableClient(fromEnv)) {
-                envClient = fromEnv;
-            } else {
-                Ui.println(Ui.yellow("  环境变量 SweetPotatoClient_PATH 无效：" + fromEnv));
+            envClient = usableClientPath(envPath);
+            if (envClient == null) {
+                Ui.println(Ui.yellow("  环境变量 SweetPotatoClient_PATH 无效：" + envPath));
+            }
+        }
+        if (envClient == null) {
+            String userEnv = queryUserEnvironment("SweetPotatoClient_PATH");
+            if (userEnv != null && !userEnv.isBlank()
+                    && (envPath == null || !userEnv.equalsIgnoreCase(envPath))) {
+                envClient = usableClientPath(userEnv);
+                if (envClient == null) {
+                    Ui.println(Ui.yellow("  用户变量 SweetPotatoClient_PATH 无效：" + userEnv));
+                }
             }
         }
 
@@ -347,6 +352,15 @@ public final class Main {
         return true;
     }
     /** 严格校验：是 git 仓库、根目录一致、origin 指向 SweetPotatoClient（不是 Updater）。 */
+    private static Path usableClientPath(String text) {
+        try {
+            Path path = Path.of(text.trim().replace("\"", "")).toAbsolutePath().normalize();
+            return Files.isDirectory(path) && isUsableClient(path) ? path : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public static boolean isUsableClient(Path dir) {
         try {
             if (!Files.isDirectory(dir) || !Files.isDirectory(dir.resolve(".git"))) {
@@ -1471,6 +1485,9 @@ public final class Main {
             builder.directory(exe.getParent().toFile());
             builder.inheritIO();
             builder.start();
+            // 助手已经启动；此时再通知 WebUI 退出父 update.exe，
+            // 让助手可以在父进程释放文件后完成覆盖。
+            reportApply();
         } catch (Exception e) {
             Ui.println("  " + Ui.red("启动替换进程失败：" + e.getMessage()));
             Ui.println("  新版本已下载到：" + Ui.gray(temp.toString()));
@@ -1675,6 +1692,14 @@ public final class Main {
 
     private static boolean progressEnabled() {
         return "1".equals(System.getenv("SPC_UPDATER_PROGRESS"));
+    }
+
+    /** 更新器即将启动替换助手；WebUI 收到后需要退出父 update.exe。 */
+    private static void reportApply() {
+        if (progressEnabled()) {
+            System.out.println("##APPLY");
+            System.out.flush();
+        }
     }
 
     private static String formatSize(long bytes) {        if (bytes < 0) {

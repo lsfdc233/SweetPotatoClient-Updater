@@ -482,6 +482,18 @@ public final class WebUiServer implements AutoCloseable {
                 process.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
+                if (line.equals("##APPLY")) {
+                    log.accept("更新器替换助手已启动，WebUI 即将退出以便覆盖 update.exe。");
+                    new Thread(() -> {
+                        try {
+                            Thread.sleep(100);
+                        } catch (InterruptedException ignored) {
+                            Thread.currentThread().interrupt();
+                        }
+                        close();
+                    }, "spc-webui-apply").start();
+                    return;
+                }
                 if (line.startsWith("##PROGRESS ")) {
                     String[] parts = line.split(" ", 3);
                     try {
