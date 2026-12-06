@@ -982,6 +982,7 @@ public final class Main {
 
     private boolean updateClient() {
         Ui.title("更新 SweetPotatoClient");
+        reportProgress(3, "准备更新");
         if (!Git.ready()) {
             Ui.println("  等待 Git 就绪......");
             if (!Git.awaitReady(60_000L)) {
@@ -990,13 +991,16 @@ public final class Main {
                 return false;
             }
         }
+        reportProgress(10, "Git 就绪");
         Ui.println("  正在从上游获取最新信息...");
+        reportProgress(15, "获取上游信息");
         Git.Result fetch = Git.run(client, "fetch", "--prune");
         if (!fetch.ok()) {
             showOutput(fetch, "获取上游失败（网络或权限问题）：");
             returnHome();
             return false;
         }
+        reportProgress(30, "已获取更新信息");
         String upstream = Git.upstream(client);
         int[] aheadBehind = Git.aheadBehind(client, upstream);
         Ui.println("  上游：" + Ui.gray(upstream));
@@ -1019,6 +1023,7 @@ public final class Main {
         Ui.println();
         if (aheadBehind[1] == 0) {
             Ui.println("  " + Ui.green("已经与上游同步，无需更新。"));
+            reportProgress(100, "已是最新");
             Ui.println();
             Ui.println("  本地提交：" + Git.shortHash(client, "HEAD") + "  " + Ui.gray(Git.subject(client, "HEAD")));
             Ui.println("  上游提交：" + Git.shortHash(client, upstream) + "  " + Ui.gray(upstream));
@@ -1107,6 +1112,7 @@ public final class Main {
         }
 
         pcl.unlock();
+        reportProgress(50, "拉取更新");
         Git.Result pull = Git.run(client, "-c", "pull.rebase=false", "pull", "--no-rebase", "--no-edit");
         if (!pull.ok()) {
             Ui.println();
@@ -1158,11 +1164,14 @@ public final class Main {
             return false;
         }
 
+        reportProgress(85, "应用文件");
         pcl.relock();
+        reportProgress(95, "回锁配置");
         Ui.println();
         Ui.println("  " + Ui.green("更新完成！"));
         Ui.println("  当前提交：" + Git.shortHash(client, "HEAD") + "  " + Ui.gray(Git.subject(client, "HEAD")));
         Ui.println("  配置文件已重新回锁（只读）。");
+        reportProgress(100, "更新完成");
         Ui.println();
         returnHome();
         return false;
@@ -1293,6 +1302,7 @@ public final class Main {
     /** @return true 表示已启动热替换，需要退出当前进程 */
     private boolean updateUpdater() {
         Ui.title("更新 SweetPotatoClient-Updater");
+        reportProgress(2, "查询更新器版本");
         Ui.println("  当前版本：" + Ui.cyan(UpdaterInfo.VERSION));
         Ui.println("  正在查询最新 Release...");
         ReleaseClient.Release release;
@@ -1309,9 +1319,11 @@ public final class Main {
         Ui.println("  最新版本：" + Ui.cyan(displayVersion(release.tag())));
         if (!VersionUtil.isNewer(release.tag(), UpdaterInfo.VERSION)) {
             Ui.println("  " + Ui.green("已经是最新版本，无需更新。"));
+            reportProgress(100, "已是最新");
             returnHome();
             return false;
         }
+        reportProgress(15, "核对版本");
 
         String expectedName = "update-" + release.tag() + ".exe";
         String expectedNameV = release.tag().startsWith("v")
@@ -1368,12 +1380,17 @@ public final class Main {
 
         Path temp = exe.resolveSibling(exe.getFileName().toString() + ".new");
         String actualHash;
+        reportProgress(20, "准备下载更新器");
         try {
             Files.deleteIfExists(temp);
             actualHash = ReleaseClient.download(exeAsset.url(), temp, (done, total) -> {
                 int percent = total > 0 ? (int) (done * 100 / total) : 0;
-                System.out.print("\r  下载中：" + percent + "%  (" + formatSize(done) + " / " + formatSize(total) + ")   ");
-                System.out.flush();
+                if (progressEnabled()) {
+                    reportProgress(20 + percent * 70 / 100, "下载更新器 " + percent + "%");
+                } else {
+                    System.out.print("\r  下载中：" + percent + "%  (" + formatSize(done) + " / " + formatSize(total) + ")   ");
+                    System.out.flush();
+                }
             });
             System.out.println();
             String expectedHash = ReleaseClient.parseSha256(ReleaseClient.downloadText(shaAsset.url()));
@@ -1384,6 +1401,7 @@ public final class Main {
                 throw new IOException("SHA-256 不匹配（期望 " + expectedHash + "，实际 " + actualHash + "）");
             }
             Ui.println("  " + Ui.green("SHA-256 校验通过：") + Ui.gray(actualHash));
+            reportProgress(92, "校验完成");
         } catch (Exception e) {
             try {
                 Files.deleteIfExists(temp);
@@ -1396,6 +1414,7 @@ public final class Main {
         }
 
         Ui.println("  正在热替换并重启更新器...");
+        reportProgress(96, "正在替换更新器");
         try {
             Path helper = createApplyHelper(exe);
             ProcessBuilder builder = new ProcessBuilder(
@@ -1413,6 +1432,7 @@ public final class Main {
             returnHome();
             return false;
         }
+        reportProgress(99, "更新器即将重启");
         return true;
     }
 
@@ -1600,8 +1620,19 @@ public final class Main {
         return ProcessHandle.current().parent().map(ProcessHandle::pid).orElse(0L);
     }
 
-    private static String formatSize(long bytes) {
-        if (bytes < 0) {
+    /** WebUI 子进程通过 ##PROGRESS 行上报阶段/百分比。 */
+    private static void reportProgress(int percent, String phase) {
+        if ("1".equals(System.getenv("SPC_UPDATER_PROGRESS"))) {
+            System.out.println("##PROGRESS " + Math.max(0, Math.min(100, percent)) + " " + phase);
+            System.out.flush();
+        }
+    }
+
+    private static boolean progressEnabled() {
+        return "1".equals(System.getenv("SPC_UPDATER_PROGRESS"));
+    }
+
+    private static String formatSize(long bytes) {        if (bytes < 0) {
             return "?";
         }
         if (bytes < 1024) {

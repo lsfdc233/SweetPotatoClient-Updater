@@ -210,6 +210,47 @@ a{color:inherit;text-decoration:none}
 .flex{display:flex;align-items:center;gap:8px}
 .spacer{flex:1}
 .hidden{display:none!important}
+.wizard-mask{position:fixed;inset:0;background:rgba(15,23,42,.52);display:none;align-items:center;justify-content:center;z-index:120;padding:20px;backdrop-filter:blur(4px)}
+.wizard-mask.show{display:flex}
+.wizard{width:min(760px,100%);max-height:calc(100vh - 40px);background:white;border-radius:18px;box-shadow:0 34px 100px rgba(15,23,42,.34);overflow:hidden;display:flex;flex-direction:column}
+.wizard-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 23px 15px;border-bottom:1px solid var(--line)}
+.wizard-kicker{font-size:10px;letter-spacing:1.6px;color:#64748b;font-weight:800;text-transform:uppercase}
+.wizard-title{font-size:20px;font-weight:800;letter-spacing:-.3px;margin-top:5px}
+.wizard-steps{display:flex;gap:8px;padding:12px 23px;background:#f8fafc;border-bottom:1px solid var(--line)}
+.wizard-step{display:flex;align-items:center;gap:6px;font-size:11px;color:#94a3b8;font-weight:700}
+.wizard-step:after{content:"";width:18px;height:1px;background:#e2e8f0;margin-left:4px}
+.wizard-step:last-child:after{display:none}
+.wizard-step .step-dot{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:#e2e8f0;color:#64748b;font-size:9px}
+.wizard-step.active{color:#1d4ed8}
+.wizard-step.active .step-dot{background:#2563eb;color:white}
+.wizard-step.done .step-dot{background:#dcfce7;color:#15803d}
+.wizard-body{padding:19px 23px;overflow:auto;min-height:220px}
+.wizard-loading{display:flex;align-items:center;gap:10px;color:#475569;font-size:12.5px;padding:25px 0}
+.wizard-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:14px}
+.wizard-summary .sum{border:1px solid var(--line);border-radius:10px;background:#fbfdff;padding:10px 11px;min-width:0}
+.wizard-summary .sum .k{font-size:10px;color:#94a3b8;font-weight:800;text-transform:uppercase}
+.wizard-summary .sum .v{font-size:12px;font-weight:700;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wizard-log{background:#0b1220;color:#cbd5e1;border-radius:10px;padding:12px 14px;height:210px;overflow:auto;font-family:"Cascadia Mono",Consolas,"Microsoft YaHei UI",monospace;font-size:11px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.wizard-log .empty{color:#64748b}
+.wizard-confirm{display:flex;gap:13px;align-items:flex-start;padding:7px 0 3px}
+.wizard-icon{width:40px;height:40px;border-radius:12px;background:#eff6ff;color:#2563eb;display:grid;place-items:center;font-size:20px;flex:0 0 auto}
+.wizard-confirm h3{margin:0 0 6px;font-size:16px}
+.wizard-confirm p{margin:0;color:#475569;font-size:12.5px;line-height:1.8}
+.wizard-warning{border:1px solid #fde68a;background:#fffbeb;color:#92400e;border-radius:10px;padding:10px 12px;font-size:11.5px;line-height:1.7;margin-top:12px}
+.progress-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;margin-bottom:8px}
+.progress-head .pct{color:#2563eb;font-family:Consolas,monospace}
+.progress-track{height:10px;background:#e8eef8;border-radius:99px;overflow:hidden;margin-bottom:14px}
+.progress-bar{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#60a5fa,#2563eb);transition:width .3s ease}
+.wizard-result{padding:12px 0 2px}
+.wizard-result .result-title{font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}
+.wizard-result .result-title.ok{color:#15803d}
+.wizard-result .result-title.bad{color:#b91c1c}
+.wizard-result p{color:#475569;font-size:12.5px;line-height:1.8;margin:8px 0 0}
+.wizard-foot{display:flex;justify-content:flex-end;gap:9px;padding:15px 23px 18px;border-top:1px solid var(--line);background:#fbfdff}
+@media(max-width:600px){
+  .wizard-summary{grid-template-columns:1fr}
+  .wizard-log{height:170px}
+}
 @media(max-width:1080px){
   .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
   .grid2{grid-template-columns:1fr}
@@ -425,6 +466,61 @@ a{color:inherit;text-decoration:none}
     </div>
   </div>
 </div>
+<div class="wizard-mask" id="wizardMask">
+  <div class="wizard">
+    <div class="wizard-head">
+      <div>
+        <div class="wizard-kicker" id="wizardKicker">Update Wizard</div>
+        <div class="wizard-title" id="wizardTitle">检查更新</div>
+      </div>
+      <span class="tag blue" id="wizardVersion">-</span>
+    </div>
+    <div class="wizard-steps">
+      <div class="wizard-step active" data-wizard-step="1"><span class="step-dot">1</span>检查</div>
+      <div class="wizard-step" data-wizard-step="2"><span class="step-dot">2</span>更新内容</div>
+      <div class="wizard-step" data-wizard-step="3"><span class="step-dot">3</span>确认</div>
+      <div class="wizard-step" data-wizard-step="4"><span class="step-dot">4</span>执行</div>
+    </div>
+    <div class="wizard-body">
+      <div class="wizard-loading" id="wizardLoading"><span class="spinner"></span><span>正在检查更新，请不要关闭窗口...</span></div>
+
+      <div id="wizardChangelog" class="hidden">
+        <div class="wizard-summary" id="wizardSummary"></div>
+        <div class="wizard-log" id="wizardLog"><span class="empty">暂无更新说明</span></div>
+      </div>
+
+      <div id="wizardConfirm" class="hidden">
+        <div class="wizard-confirm">
+          <div class="wizard-icon" id="wizardConfirmIcon">?</div>
+          <div>
+            <h3 id="wizardConfirmTitle">确认更新？</h3>
+            <p id="wizardConfirmText"></p>
+            <div class="wizard-warning" id="wizardConfirmWarning"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="wizardProgress" class="hidden">
+        <div class="progress-head"><span id="wizardPhase">准备更新...</span><span class="pct" id="wizardPercent">0%</span></div>
+        <div class="progress-track"><div class="progress-bar" id="wizardBar"></div></div>
+        <div class="wizard-log" id="wizardTaskLog"><span class="empty">等待任务日志...</span></div>
+      </div>
+
+      <div id="wizardResult" class="hidden">
+        <div class="wizard-result">
+          <div class="result-title" id="wizardResultTitle">完成</div>
+          <p id="wizardResultText"></p>
+        </div>
+      </div>
+    </div>
+    <div class="wizard-foot">
+      <button class="btn" type="button" id="wizardCancel">取消</button>
+      <button class="btn" type="button" id="wizardBack">上一步</button>
+      <button class="btn primary" type="button" id="wizardNext">下一步</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -432,7 +528,7 @@ a{color:inherit;text-decoration:none}
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const state = { data: null, busy: false, modal: null, lastLog: "" };
+  const state = { data: null, busy: false, modal: null, lastLog: "", wizard: null };
   let refreshTimer = 0;
 
   function escapeHtml(value) {
@@ -560,6 +656,7 @@ a{color:inherit;text-decoration:none}
     $("selectClientBtn").disabled = running;
     $("installClientBtn").disabled = running;
     $("refreshBtn").disabled = false;
+    renderWizardTask(task);
   }
 
   async function refresh() {
@@ -633,13 +730,268 @@ a{color:inherit;text-decoration:none}
     });
   }
 
+  function wizardSetStep(step) {
+    document.querySelectorAll("[data-wizard-step]").forEach(node => {
+      const n = Number(node.dataset.wizardStep);
+      node.classList.toggle("active", n === step);
+      node.classList.toggle("done", n < step);
+    });
+  }
+
+  function wizardHideAll() {
+    ["wizardLoading", "wizardChangelog", "wizardConfirm", "wizardProgress", "wizardResult"].forEach(id => {
+      $(id).classList.add("hidden");
+    });
+  }
+
+  function openUpdateWizard(kind) {
+    if (state.busy) {
+      toast("当前有任务正在执行", true);
+      return;
+    }
+    const isClient = kind === "client";
+    state.wizard = { kind, stage: "checking", info: null, task: null };
+    $("wizardVersion").textContent = state.data ? state.data.version : "-";
+    $("wizardKicker").textContent = isClient ? "CLIENT UPDATE" : "UPDATER UPDATE";
+    $("wizardTitle").textContent = isClient ? "更新 SweetPotatoClient" : "更新 SweetPotatoClient-Updater";
+    $("wizardMask").classList.add("show");
+    wizardRender();
+    checkUpdate(kind);
+  }
+
+  function closeWizard() {
+    const wizard = state.wizard;
+    if (wizard && wizard.stage === "progress" && wizard.task && wizard.task.running) {
+      $("wizardMask").classList.remove("show");
+      state.wizard = null;
+      return;
+    }
+    state.wizard = null;
+    $("wizardMask").classList.remove("show");
+  }
+
+  async function checkUpdate(kind) {
+    try {
+      const info = await api("/api/update/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind })
+      });
+      if (!state.wizard) return;
+      state.wizard.info = info;
+      if (!info.hasUpdate) {
+        state.wizard.stage = "result";
+        state.wizard.resultOk = true;
+        state.wizard.resultTitle = "已是最新";
+        state.wizard.resultText = info.message || "当前已经是最新版本。";
+      } else {
+        state.wizard.stage = "changelog";
+      }
+      wizardRender();
+    } catch (error) {
+      if (!state.wizard) return;
+      state.wizard.stage = "result";
+      state.wizard.resultOk = false;
+      state.wizard.resultTitle = "检查更新失败";
+      state.wizard.resultText = error.message;
+      wizardRender();
+    }
+  }
+
+  function wizardSummary() {
+    const info = state.wizard && state.wizard.info;
+    if (!info) return "";
+    if (info.kind === "client") {
+      return [
+        ["当前提交", info.current || "-"],
+        ["上游提交", info.latest || "-"],
+        ["差异", "落后 " + (info.behind || 0) + " / 领先 " + (info.ahead || 0)]
+      ].map(pair => '<div class="sum"><div class="k">' + escapeHtml(pair[0]) + '</div><div class="v">' + escapeHtml(pair[1]) + '</div></div>').join("");
+    }
+    return [
+      ["当前版本", info.current || "-"],
+      ["最新版本", info.latest || "-"],
+      ["附件", info.asset || "未提供"]
+    ].map(pair => '<div class="sum"><div class="k">' + escapeHtml(pair[0]) + '</div><div class="v">' + escapeHtml(pair[1]) + '</div></div>').join("");
+  }
+
+  function wizardLogText() {
+    const info = state.wizard && state.wizard.info;
+    if (!info) return "暂无更新说明";
+    if (info.kind === "client") {
+      const lines = info.commits || [];
+      return lines.length ? lines.join("\n") : "没有新的提交。";
+    }
+    return info.body || "Release 没有填写更新说明。";
+  }
+
+  function wizardRender() {
+    const wizard = state.wizard;
+    if (!wizard) return;
+    wizardHideAll();
+    const next = $("wizardNext");
+    const back = $("wizardBack");
+    const cancel = $("wizardCancel");
+    next.classList.remove("hidden");
+    next.textContent = "下一步";
+    back.classList.add("hidden");
+    cancel.classList.remove("hidden");
+    cancel.textContent = "取消";
+    next.disabled = false;
+    cancel.disabled = false;
+
+    if (wizard.stage === "checking") {
+      $("wizardLoading").classList.remove("hidden");
+      next.classList.add("hidden");
+      wizardSetStep(1);
+      return;
+    }
+
+    if (wizard.stage === "changelog") {
+      $("wizardChangelog").classList.remove("hidden");
+      $("wizardSummary").innerHTML = wizardSummary();
+      $("wizardLog").innerHTML = "<span>" + escapeHtml(wizardLogText()) + "</span>";
+      next.textContent = "继续";
+      wizardSetStep(2);
+      return;
+    }
+
+    if (wizard.stage === "confirm1" || wizard.stage === "confirm2") {
+      $("wizardConfirm").classList.remove("hidden");
+      back.classList.remove("hidden");
+      const second = wizard.stage === "confirm2";
+      $("wizardConfirmIcon").textContent = second ? "!" : "?";
+      $("wizardConfirmTitle").textContent = second ? "再次确认：现在就开始更新？" : "确认要更新吗？";
+      $("wizardConfirmText").textContent = second
+        ? "这是最后一次确认。点击“确认并执行”后会立即修改本地文件。"
+        : (wizard.kind === "client"
+          ? "更新期间会先解锁 PCL 配置，拉取完成后自动回锁。请确认当前没有正在运行的游戏实例。"
+          : "更新器会下载新版本并校验 SHA-256，然后热替换 update.exe。更新完成后建议重新打开更新器。");
+      $("wizardConfirmWarning").textContent = second
+        ? "更新过程中请不要关闭窗口或强制结束更新器。"
+        : (wizard.kind === "client"
+          ? "WebUI 安全模式不会在失败时自动 reset --hard；失败会保留现场并显示日志。"
+          : "如果下载或校验失败，当前 update.exe 不会被替换。");
+      next.textContent = second ? "确认并执行" : "开始更新";
+      wizardSetStep(3);
+      return;
+    }
+
+    if (wizard.stage === "progress") {
+      $("wizardProgress").classList.remove("hidden");
+      next.classList.add("hidden");
+      cancel.textContent = "后台运行";
+      wizardSetStep(4);
+      return;
+    }
+
+    if (wizard.stage === "result") {
+      $("wizardResult").classList.remove("hidden");
+      const ok = wizard.resultOk !== false;
+      const title = $("wizardResultTitle");
+      title.className = "result-title " + (ok ? "ok" : "bad");
+      title.textContent = (ok ? "✓ " : "✕ ") + (wizard.resultTitle || (ok ? "完成" : "失败"));
+      $("wizardResultText").textContent = wizard.resultText || "";
+      next.textContent = "关闭";
+      cancel.classList.add("hidden");
+      back.classList.add("hidden");
+      wizardSetStep(4);
+    }
+  }
+
+  async function startWizardTask() {
+    const wizard = state.wizard;
+    if (!wizard) return;
+    wizard.stage = "progress";
+    wizard.task = null;
+    wizardRender();
+    try {
+      await api("/api/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: wizard.kind === "client" ? "client-update" : "updater-update" })
+      });
+      await refresh();
+    } catch (error) {
+      wizard.stage = "result";
+      wizard.resultOk = false;
+      wizard.resultTitle = "启动更新失败";
+      wizard.resultText = error.message;
+      wizardRender();
+    }
+  }
+
+  function renderWizardTask(task) {
+    const wizard = state.wizard;
+    if (!wizard || wizard.stage !== "progress") return;
+    wizard.task = task;
+    if (task) {
+      const percent = Number(task.progress || 0);
+      $("wizardBar").style.width = percent + "%";
+      $("wizardPercent").textContent = percent + "%";
+      $("wizardPhase").textContent = task.phase || (task.running ? "执行中..." : (task.message || "完成"));
+      const lines = task.log || [];
+      const logNode = $("wizardTaskLog");
+      const text = lines.length
+        ? lines.map(line => escapeHtml(line)).join("\n")
+        : "等待任务日志...";
+      if (logNode.textContent !== text) {
+        logNode.textContent = text;
+        logNode.scrollTop = logNode.scrollHeight;
+      }
+      if (!task.running) {
+        wizard.stage = "result";
+        wizard.resultOk = task.ok !== false;
+        wizard.resultTitle = task.ok === false ? "更新失败" : "更新完成";
+        wizard.resultText = task.ok === false
+          ? (task.message || "请查看运行日志。")
+          : (wizard.kind === "client"
+            ? "客户端更新流程已结束；若包含 JDK/更新器自身，可能需要重新启动客户端或更新器。"
+            : "更新器更新已处理；如发生热替换，请重新打开更新器。");
+        wizardRender();
+      }
+    }
+  }
+
+  $("wizardCancel").addEventListener("click", closeWizard);
+  $("wizardBack").addEventListener("click", () => {
+    const wizard = state.wizard;
+    if (!wizard) return;
+    if (wizard.stage === "confirm2") {
+      wizard.stage = "confirm1";
+    } else if (wizard.stage === "confirm1") {
+      wizard.stage = "changelog";
+    }
+    wizardRender();
+  });
+  $("wizardNext").addEventListener("click", () => {
+    const wizard = state.wizard;
+    if (!wizard) return;
+    if (wizard.stage === "changelog") {
+      wizard.stage = "confirm1";
+      wizardRender();
+    } else if (wizard.stage === "confirm1") {
+      wizard.stage = "confirm2";
+      wizardRender();
+    } else if (wizard.stage === "confirm2") {
+      startWizardTask();
+    } else if (wizard.stage === "result") {
+      closeWizard();
+    }
+  });
+  $("wizardMask").addEventListener("click", event => {
+    if (event.target === $("wizardMask")) closeWizard();
+  });
+
   document.addEventListener("click", event => {
     const actionButton = event.target.closest("[data-action]");
     if (actionButton) {
       const action = actionButton.dataset.action;
+      if (action === "client-update" || action === "updater-update") {
+        openUpdateWizard(action === "client-update" ? "client" : "updater");
+        return;
+      }
       const map = {
-        "client-update": ["更新 SweetPotatoClient", "会从上游拉取最新客户端。更新前自动解锁配置，失败不会强制覆盖本地改动。", false],
-        "updater-update": ["更新 SweetPotatoClient-Updater", "通过 Release 检查并下载更新器。下载后会校验 SHA-256，随后热替换 update.exe。", false],
         "config-unlock": ["解锁 PCL 配置", "将移除 PCL/config.v1.yml 的只读属性，之后可以启动 PCL 修改设置。", false],
         "config-relock": ["回锁 PCL 配置", "将固定 Java 路径为内置 JDK，并恢复 PCL/config.v1.yml 只读。", false]
       };
@@ -667,7 +1019,10 @@ a{color:inherit;text-decoration:none}
   });
 
   document.addEventListener("keydown", event => {
-    if (event.key === "Escape") closeModal();
+    if (event.key === "Escape") {
+      closeWizard();
+      closeModal();
+    }
     if (event.key === "Enter" && $("modalMask").classList.contains("show") && state.modal && state.modal.path) {
       $("modalOk").click();
     }

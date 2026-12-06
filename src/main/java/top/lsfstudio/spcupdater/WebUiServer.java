@@ -205,6 +205,10 @@ public final class WebUiServer implements AutoCloseable {
                 handleAction(exchange);
                 return;
             }
+            if ("/api/update/check".equals(path) && "POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                handleUpdateCheck(exchange);
+                return;
+            }
             if ("/api/refresh".equals(path) && "POST".equalsIgnoreCase(exchange.getRequestMethod())) {
                 cloud.refreshAsync();
                 sendJson(exchange, 200, "{\"ok\":true}");
@@ -217,8 +221,86 @@ public final class WebUiServer implements AutoCloseable {
         }
     }
 
-    private void handleAction(HttpExchange exchange) throws IOException {
-        String body = readBody(exchange, 64 * 1024);
+    /** 只检查、不修改工作区；返回版本、提交日志或 Release 说明。 */
+    private void handleUpdateCheck(HttpExchange exchange) throws IOException {
+        if (tasks.running()) {
+            sendJson(exchange, 409, errorJson("已有任务正在执行"));
+            return;
+        }
+        String body = readBody(exchange, 16 * 1024);
+        String kind = field(body, "kind");
+        try {
+            if ("client".equals(kind)) {
+                Path client = app.clientPath();
+                if (client == null) {
+                    throw new IOException("客户端路径未初始化");
+                }
+                if (!Git.ready()) {
+                    Git.startReadyMonitor();
+                    Git.awaitReady(20_000L);
+                }
+                Git.Result fetch = Git.run(client, "fetch", "--prune");
+                if (!fetch.ok()) {
+                    throw new IOException("获取上游失败：" + (fetch.first().isBlank() ? "未知错误" : fetch.first()));
+                }
+                String upstream = Git.upstream(client);
+                int[] aheadBehind = Git.aheadBehind(client, upstream);
+                List<String> commits = Git.run(
+                        client, "log", "--format=%h  %s", "-n", "30", "HEAD.." + upstream
+                ).lines();
+                StringBuilder json = new StringBuilder(4096);
+                json.append('{');
+                field(json, "ok", true);
+                field(json, "kind", "client");
+                field(json, "hasUpdate", aheadBehind[1] > 0);
+                field(json, "message", aheadBehind[1] > 0
+                        ? "发现 " + aheadBehind[1] + " 个新提交"
+                        : "客户端已是最新");
+                field(json, "current", Git.shortHash(client, "HEAD"));
+                field(json, "latest", Git.shortHash(client, upstream));
+                field(json, "currentSubject", Git.subject(client, "HEAD"));
+                field(json, "latestSubject", Git.subject(client, upstream));
+                field(json, "upstream", upstream);
+                number(json, "ahead", aheadBehind[0]);
+                number(json, "behind", aheadBehind[1]);
+                array(json, "commits", commits);
+                if (json.charAt(json.length() - 1) == ',') {
+                    json.setLength(json.length() - 1);
+                }
+                json.append('}');
+                sendJson(exchange, 200, json.toString());
+                return;
+            }
+
+            if ("updater".equals(kind)) {
+                ReleaseClient.Release release = ReleaseClient.fetchLatest(Duration.ofSeconds(12));
+                boolean newer = VersionUtil.isNewer(release.tag(), UpdaterInfo.VERSION);
+                ReleaseClient.Asset asset = release.firstUpdateExe().orElse(null);
+                StringBuilder json = new StringBuilder(4096);
+                json.append('{');
+                field(json, "ok", true);
+                field(json, "kind", "updater");
+                field(json, "hasUpdate", newer);
+                field(json, "message", newer ? "发现更新器新版本" : "更新器已是最新");
+                field(json, "current", UpdaterInfo.VERSION);
+                field(json, "latest", release.tag());
+                field(json, "body", release.body());
+                field(json, "asset", asset == null ? "" : asset.name());
+                if (json.charAt(json.length() - 1) == ',') {
+                    json.setLength(json.length() - 1);
+                }
+                json.append('}');
+                sendJson(exchange, 200, json.toString());
+                return;
+            }
+
+            sendJson(exchange, 400, errorJson("未知更新类型：" + kind));
+        } catch (Exception e) {
+            sendJson(exchange, 500, errorJson("检查更新失败：" + safeMessage(e)));
+        }
+    }
+
+    private void handleAction(HttpExchange exchange) throws IOException {        String body = readBody(exchange, 64 * 1024);
         String action = field(body, "action");
         String path = field(body, "path");
 
@@ -243,7 +325,9 @@ public final class WebUiServer implements AutoCloseable {
                     if (!pcl.exists()) {
                         throw new IOException("未找到 PCL/config.v1.yml");
                     }
+                    tasks.progress(50, "写入配置");
                     pcl.unlock();
+                    tasks.progress(90, "完成");
                     log.accept("已解锁 PCL/config.v1.yml（只读已移除）");
                 })) {
                     sendJson(exchange, 409, errorJson("已有任务正在执行"));
@@ -260,7 +344,9 @@ public final class WebUiServer implements AutoCloseable {
                         }
                         log.accept("已从模板生成 PCL/config.v1.yml");
                     }
+                    tasks.progress(50, "写入配置");
                     pcl.relock();
+                    tasks.progress(90, "完成");
                     log.accept("已固定 Java 路径并恢复只读：PCL/config.v1.yml");
                 })) {
                     sendJson(exchange, 409, errorJson("已有任务正在执行"));
@@ -273,10 +359,12 @@ public final class WebUiServer implements AutoCloseable {
                     return;
                 }
                 if (!tasks.start("install", "安装客户端", log -> {
+                    tasks.progress(10, "准备安装");
                     Path installed = app.installClientAt(path, log);
                     if (installed == null) {
                         throw new IOException("安装失败，请查看日志");
                     }
+                    tasks.progress(90, "写入环境变量");
                     log.accept("安装完成：" + installed);
                 })) {
                     sendJson(exchange, 409, errorJson("已有任务正在执行"));
@@ -289,9 +377,11 @@ public final class WebUiServer implements AutoCloseable {
                     return;
                 }
                 if (!tasks.start("select-client", "切换客户端", log -> {
+                    tasks.progress(30, "校验客户端");
                     if (!app.selectClientAt(path, log)) {
                         throw new IOException("客户端路径无效");
                     }
+                    tasks.progress(90, "完成");
                 })) {
                     sendJson(exchange, 409, errorJson("已有任务正在执行"));
                     return;
@@ -364,12 +454,24 @@ public final class WebUiServer implements AutoCloseable {
         builder.directory(client.toFile());
         builder.redirectErrorStream(true);
         builder.environment().put("SPC_UPDATER_OUTPUT_ENCODING", "UTF-8");
+        builder.environment().put("SPC_UPDATER_PROGRESS", "1");
         Git.applyIdentity(builder);
         Process process = builder.start();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                 process.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
+                if (line.startsWith("##PROGRESS ")) {
+                    String[] parts = line.split(" ", 3);
+                    try {
+                        int percent = Integer.parseInt(parts[1]);
+                        String phase = parts.length > 2 ? parts[2] : "";
+                        tasks.progress(percent, phase);
+                    } catch (Exception ignored) {
+                        // 忽略无法解析的进度行
+                    }
+                    continue;
+                }
                 log.accept(line);
             }
         }
@@ -456,6 +558,8 @@ public final class WebUiServer implements AutoCloseable {
         field(json, "running", value.running());
         field(json, "ok", value.ok());
         field(json, "message", value.message());
+        number(json, "progress", value.progress());
+        field(json, "phase", value.phase());
         field(json, "startedAt", value.startedAt());
         field(json, "finishedAt", value.finishedAt());
         json.append(quote("log")).append(":[");
@@ -475,6 +579,17 @@ public final class WebUiServer implements AutoCloseable {
 
     private static void number(StringBuilder json, String name, int value) {
         json.append(quote(name)).append(':').append(value).append(',');
+    }
+
+    private static void array(StringBuilder json, String name, List<String> values) {
+        json.append(quote(name)).append(":[");
+        for (int i = 0; i < values.size(); i++) {
+            if (i > 0) {
+                json.append(',');
+            }
+            json.append(quote(values.get(i)));
+        }
+        json.append("],");
     }
 
     private static String quote(String value) {
@@ -724,8 +839,18 @@ public final class WebUiServer implements AutoCloseable {
             return current.get().snapshot();
         }
 
+        boolean running() {
+            TaskState state = current.get();
+            return state != null && state.running;
+        }
+
+        void progress(int percent, String phase) {
+            current.get().progress(percent, phase);
+        }
+
         record Snapshot(String action, String title, boolean running, boolean ok,
-                        String message, String startedAt, String finishedAt, List<String> log) {
+                        String message, int progress, String phase,
+                        String startedAt, String finishedAt, List<String> log) {
         }
 
         static final class TaskState {
@@ -735,6 +860,8 @@ public final class WebUiServer implements AutoCloseable {
             private volatile boolean running = true;
             private volatile boolean ok;
             private volatile String message = "执行中";
+            private volatile int progress;
+            private volatile String phase = "准备中";
             private final String startedAt = Instant.now().toString();
             private volatile String finishedAt = "";
 
@@ -769,8 +896,19 @@ public final class WebUiServer implements AutoCloseable {
             void finish(boolean success, String text) {
                 ok = success;
                 message = text;
+                if (success) {
+                    progress = 100;
+                    phase = "完成";
+                }
                 running = false;
                 finishedAt = Instant.now().toString();
+            }
+
+            void progress(int percent, String phase) {
+                this.progress = Math.max(0, Math.min(100, percent));
+                if (phase != null && !phase.isBlank()) {
+                    this.phase = phase;
+                }
             }
 
             Snapshot snapshot() {
@@ -778,7 +916,8 @@ public final class WebUiServer implements AutoCloseable {
                 synchronized (logs) {
                     copy = List.copyOf(logs);
                 }
-                return new Snapshot(action, title, running, ok, message, startedAt, finishedAt, copy);
+                return new Snapshot(action, title, running, ok, message,
+                        progress, phase, startedAt, finishedAt, copy);
             }
         }
     }
