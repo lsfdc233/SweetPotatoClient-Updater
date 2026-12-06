@@ -19,6 +19,26 @@ SweetPotatoClient 整合包的更新器 / 配置锁工具（Java 控制台 TUI�
 首屏会等云端版本查询完成（最多 6 秒）再绘制，避免一直显示「查询中...」；每次从子界面返回菜单都会清屏并清理回滚缓冲。
 有新版本时会在菜单里提示，并在 `[2]` 后面标出新版本号。
 
+## 安装与路径优先级
+
+更新器按以下顺序解析工具（变量可用时优先使用变量）：
+
+- Java：`SweetPotatoClient_Java_PATH` → 系统 Java → 内置 runtime
+- Git：`SweetPotatoClient_Git_PATH` → 系统 PATH 中的 Git → 内置 MinGit
+- 客户端：`SweetPotatoClient_PATH` → update.exe 所在客户端目录
+
+首次安装时选择客户端安装目录（例如 `D:\minecraft\.minecraft\versions`），
+会克隆到 `<选择目录>\SweetPotatoClient`，并写入：
+
+```text
+SweetPotatoClient_PATH      = <客户端根目录>
+SweetPotatoClient_Git_PATH  = <客户端根目录>\git
+SweetPotatoClient_Java_PATH = <客户端根目录>\jdk-25.0.5.0.3
+```
+
+安装成功后，自释放的 `%LOCALAPPDATA%\SweetPotatoClient-Updater\git`
+和内置 Java runtime 会在更新器退出后清理。
+
 ## 更新器自更新（[2]）
 
 1. 请求 `GET /api/v1/repos/LiSFeDCo/SweetPotatoClient-Updater/releases/latest`；

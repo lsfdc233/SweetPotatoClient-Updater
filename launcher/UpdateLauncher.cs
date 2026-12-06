@@ -159,7 +159,29 @@ internal static class UpdateLauncher
             string exeDir = Path.GetDirectoryName(Path.GetFullPath(exePath));
             bool consoleHidden = HideConsoleIfOwned();
             CleanupStaleUpdate(exeDir);
-            string java = FindClientEnvJava();
+
+            string gitBase = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "SweetPotatoClient-Updater");
+            try
+            {
+                Directory.CreateDirectory(gitBase);
+                File.Delete(Path.Combine(gitBase, "git-status.txt"));
+            }
+            catch (Exception)
+            {
+                // 忽略状态文件清理失败
+            }
+
+            if (!PrepareGit(gitBase))
+            {
+                ShowConsoleIfHidden(consoleHidden);
+                Fail("没有找到可用的 Git，内置 MinGit 释放也失败。");
+                return 3;
+            }
+
+            // 检查顺序：用户变量 -> 系统 Java -> 自释放运行时。
+            string java = FindEnvJava();
             if (java == null)
             {
                 java = FindSystemJava();
@@ -179,21 +201,6 @@ internal static class UpdateLauncher
                 return 3;
             }
             ShowConsoleIfHidden(consoleHidden);
-            string gitBase = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SweetPotatoClient-Updater");
-            try
-            {
-                Directory.CreateDirectory(gitBase);
-                File.Delete(Path.Combine(gitBase, "git-status.txt"));
-            }
-            catch (Exception)
-            {
-                // 忽略状态文件清理失败
-            }
-            Thread gitThread = new Thread(() => PrepareGit(gitBase));
-            gitThread.IsBackground = true;
-            gitThread.Start();
             string workingDir = exeDir;
             string jar = ExtractJar();
             bool ansi = EnableAnsiOnConsole();
@@ -360,17 +367,28 @@ internal static class UpdateLauncher
             ShowWindow(window, SwShow);
         }
     }
-    /// <summary>检查系统 Git；没有就把内置 MinGit 释放到 %LOCALAPPDATA%，并写状态文件。</summary>
-    private static void PrepareGit(string baseDir)
+    /// <summary>
+    /// 检查顺序：用户变量 Git -> 系统 PATH Git -> 自释放 MinGit。
+    /// 变量可用时优先使用变量；系统存在但变量不可用才回退系统。
+    /// </summary>
+    private static bool PrepareGit(string baseDir)
     {
         string statusFile = Path.Combine(baseDir, "git-status.txt");
         try
         {
+            string envGit = FindEnvGit();
+            if (envGit != null)
+            {
+                File.WriteAllText(statusFile, "env|" + envGit);
+                return true;
+            }
+
             if (FindSystemGit())
             {
                 File.WriteAllText(statusFile, "system|系统 PATH");
-                return;
+                return true;
             }
+
             string gitDir = Path.Combine(baseDir, "git");
             string gitExe = Path.Combine(gitDir, "cmd", "git.exe");
             if (!File.Exists(gitExe))
@@ -380,7 +398,7 @@ internal static class UpdateLauncher
                     if (stream == null)
                     {
                         File.WriteAllText(statusFile, "failed|内置 MinGit 资源缺失");
-                        return;
+                        return false;
                     }
                     string zip = Path.Combine(baseDir, "mingit.zip.tmp");
                     using (FileStream output = File.Create(zip))
@@ -395,7 +413,15 @@ internal static class UpdateLauncher
                     File.Delete(zip);
                 }
             }
-            File.WriteAllText(statusFile, File.Exists(gitExe) ? "bundled|" + gitExe : "failed|git.exe 不存在");
+
+            if (File.Exists(gitExe))
+            {
+                File.WriteAllText(statusFile, "bundled|" + gitExe);
+                return true;
+            }
+
+            File.WriteAllText(statusFile, "failed|git.exe 不存在");
+            return false;
         }
         catch (Exception e)
         {
@@ -407,6 +433,92 @@ internal static class UpdateLauncher
             {
                 // 忽略
             }
+            return false;
+        }
+    }
+
+    /// <summary>用户变量 SweetPotatoClient_Git_PATH，兼容 git 根目录或 git.exe。</summary>
+    private static string FindEnvGit()
+    {
+        try
+        {
+            string configured = Environment.GetEnvironmentVariable("SweetPotatoClient_Git_PATH");
+            if (!string.IsNullOrWhiteSpace(configured))
+            {
+                string path = configured.Trim().Trim('"');
+                string found = ProbeGit(path);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            string client = Environment.GetEnvironmentVariable("SweetPotatoClient_PATH");
+            if (!string.IsNullOrWhiteSpace(client))
+            {
+                string found = ProbeGit(Path.Combine(client.Trim().Trim('"'), "git"));
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // 变量路径非法
+        }
+        return null;
+    }
+
+    private static string ProbeGit(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        List<string> candidates = new List<string>();
+        if (File.Exists(path) && path.EndsWith("git.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            candidates.Add(path);
+        }
+        candidates.Add(Path.Combine(path, "cmd", "git.exe"));
+        candidates.Add(Path.Combine(path, "bin", "git.exe"));
+        candidates.Add(Path.Combine(path, "git.exe"));
+
+        foreach (string candidate in candidates)
+        {
+            if (File.Exists(candidate) && IsUsableGit(candidate))
+            {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private static bool IsUsableGit(string executable)
+    {
+        try
+        {
+            ProcessStartInfo info = new ProcessStartInfo(executable, "--version");
+            info.UseShellExecute = false;
+            info.RedirectStandardOutput = true;
+            info.RedirectStandardError = true;
+            info.CreateNoWindow = true;
+            using (Process process = Process.Start(info))
+            {
+                if (!process.WaitForExit(5000))
+                {
+                    try { process.Kill(); } catch (Exception) { }
+                    return false;
+                }
+                string output = process.StandardOutput.ReadToEnd();
+                return process.ExitCode == 0 && output.StartsWith("git version", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 
@@ -441,28 +553,42 @@ internal static class UpdateLauncher
             return false;
         }
     }
-    /// <summary>优先用 SweetPotatoClient_PATH 指向的客户端自带 JDK 启动更新器。</summary>
-    private static string FindClientEnvJava()
+    /// <summary>
+    /// 用户变量 Java 优先：SweetPotatoClient_Java_PATH（JDK 根目录或 java.exe），
+    /// 兼容旧变量 SweetPotatoClient_PATH 指向的客户端 JDK。
+    /// </summary>
+    private static string FindEnvJava()
     {
         try
         {
-            string basePath = Environment.GetEnvironmentVariable("SweetPotatoClient_PATH");
-            if (string.IsNullOrWhiteSpace(basePath))
+            string configured = Environment.GetEnvironmentVariable("SweetPotatoClient_Java_PATH");
+            if (!string.IsNullOrWhiteSpace(configured))
             {
-                return null;
+                string path = configured.Trim().Trim('"');
+                if (path.EndsWith("java.exe", StringComparison.OrdinalIgnoreCase)
+                    && File.Exists(path)
+                    && IsUsableJava(path))
+                {
+                    return path;
+                }
+                string java = Path.Combine(path, "bin", "java.exe");
+                if (File.Exists(java) && IsUsableJava(java))
+                {
+                    return java;
+                }
             }
-            string root = basePath.Trim().Trim('"');
-            string preferred = Path.Combine(root, "jdk-25.0.5.0.3", "bin", "java.exe");
-            if (File.Exists(preferred) && IsUsableJava(preferred))
+
+            string client = Environment.GetEnvironmentVariable("SweetPotatoClient_PATH");
+            if (!string.IsNullOrWhiteSpace(client))
             {
-                return preferred;
+                return FindClientJava(client.Trim().Trim('"'));
             }
-            return FindClientJava(root);
         }
         catch (Exception)
         {
-            return null;
+            // 变量路径非法
         }
+        return null;
     }
 
     /// <summary>已找到外部 Java 时，删掉以前自解压到 %LOCALAPPDATA% 的运行时。</summary>

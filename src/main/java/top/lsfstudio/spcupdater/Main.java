@@ -139,7 +139,7 @@ public final class Main {
         Path[] candidates = { self == null ? null : self.getParent(), Path.of("").toAbsolutePath() };
         Path localClient = null;
         for (Path candidate : candidates) {
-            if (candidate != null && isClientDir(candidate)) {
+            if (candidate != null && isUsableClient(candidate)) {
                 localClient = candidate.toAbsolutePath().normalize();
                 break;
             }
@@ -149,10 +149,10 @@ public final class Main {
                 Ui.println(Ui.yellow("  环境变量路径与 update.exe 所在客户端不一致，改用 update.exe 所在目录。"));
                 Ui.println(Ui.gray("    环境变量：" + envClient));
                 Ui.println(Ui.gray("    实际使用：" + localClient));
-                writeClientEnvVar(localClient);
+                writeClientEnvironment(localClient);
             } else if (envClient == null) {
                 Ui.println("  当前目录是客户端：" + Ui.gray(localClient.toString()));
-                writeClientEnvVar(localClient);
+                writeClientEnvironment(localClient);
             } else {
                 Ui.println("  使用环境变量 SweetPotatoClient_PATH：" + Ui.gray(localClient.toString()));
             }
@@ -192,20 +192,20 @@ public final class Main {
                     continue;
                 }
                 Path dir = Path.of(chosen.trim()).toAbsolutePath().normalize();
-                if (isClientDir(dir)) {
-                    writeClientEnvVar(dir);
+                if (isUsableClient(dir)) {
+                    writeClientEnvironment(dir);
                     return dir;
                 }
-                Ui.println(Ui.red("  该路径不是 SweetPotatoClient 客户端，请重新选择。"));
+                Ui.println(Ui.red("  该路径不是 SweetPotatoClient Git 客户端，请重新选择。"));
                 continue;
             }
             // 兼容直接输入路径
             Path dir = Path.of(text).toAbsolutePath().normalize();
-            if (isClientDir(dir)) {
-                writeClientEnvVar(dir);
+            if (isUsableClient(dir)) {
+                writeClientEnvironment(dir);
                 return dir;
             }
-            Ui.println(Ui.red("  该路径不是 SweetPotatoClient 客户端，请重新输入。"));
+            Ui.println(Ui.red("  该路径不是 SweetPotatoClient Git 客户端，请重新输入。"));
         }
     }
 
@@ -295,33 +295,160 @@ public final class Main {
         }
     }
 
-    private void writeClientEnvVar(Path dir) {
+    private void writeClientEnvironment(Path dir) {
         try {
-            Process process = new ProcessBuilder("setx", "SweetPotatoClient_PATH", dir.toString())
-                    .redirectErrorStream(true)
-                    .start();
-            process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            Ui.println("  已写入环境变量 SweetPotatoClient_PATH。");
+            setUserEnvironment("SweetPotatoClient_PATH", dir.toString());
+            setUserEnvironment(
+                    "SweetPotatoClient_Git_PATH",
+                    dir.resolve("git").toString()
+            );
+            setUserEnvironment(
+                    "SweetPotatoClient_Java_PATH",
+                    dir.resolve("jdk-25.0.5.0.3").toString()
+            );
+
+            Path git = findClientGit(dir);
+            if (git != null) {
+                Git.setExecutable(git.toString());
+            }
+
+            cleanupSelfRelease(dir, git);
+            Ui.println("  已更新环境变量：SweetPotatoClient_PATH / _Git_PATH / _Java_PATH");
         } catch (Exception e) {
             Ui.println(Ui.yellow("  写入环境变量失败：" + e.getMessage()));
         }
     }
 
-    /** 输入 install：文件选择器选目录 → git clone → 写入环境变量。 */
+    private static void setUserEnvironment(String name, String value) throws Exception {
+        Process process = new ProcessBuilder("setx", name, value)
+                .redirectErrorStream(true)
+                .start();
+        process.waitFor(8, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    private static Path findClientGit(Path dir) {
+        Path[] candidates = {
+                dir.resolve("git").resolve("cmd").resolve("git.exe"),
+                dir.resolve("git").resolve("bin").resolve("git.exe"),
+                dir.resolve("git").resolve("git.exe"),
+                dir.resolve("git.exe")
+        };
+        for (Path candidate : candidates) {
+            if (Files.isRegularFile(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /** 客户端安装成功后清理自释放的 MinGit / Java；运行时删除延迟到进程退出。 */
+    private static void cleanupSelfRelease(Path clientDir, Path installedGit) {
+        String localAppData = System.getenv("LOCALAPPDATA");
+        if (localAppData == null || localAppData.isBlank()) {
+            return;
+        }
+
+        Path updaterDir = Path.of(localAppData, "SweetPotatoClient-Updater");
+        Path bundledGit = updaterDir.resolve("git");
+        Path bundledRuntime = updaterDir.resolve("runtime");
+        boolean installedGitExists = installedGit != null
+                && Files.isRegularFile(installedGit);
+        boolean installedJavaExists = Files.isRegularFile(
+                clientDir.resolve("jdk-25.0.5.0.3")
+                        .resolve("bin")
+                        .resolve("java.exe")
+        );
+
+        if (!installedGitExists) {
+            return;
+        }
+
+        try {
+            deleteRecursively(bundledGit);
+        } catch (Exception ignored) {
+            // 延迟清理脚本会再试
+        }
+
+        try {
+            Path script = Files.createTempFile("spc-cleanup-", ".cmd");
+            String pid = String.valueOf(ProcessHandle.current().pid());
+            java.util.List<String> lines = new ArrayList<>();
+            lines.add("@echo off");
+            lines.add("setlocal");
+            lines.add(":wait_spc");
+            lines.add("tasklist /FI \"PID eq " + pid + "\" /NH 2>nul | findstr /C:\"" + pid + "\" >nul");
+            lines.add("if not errorlevel 1 (");
+            lines.add("  timeout /t 1 /nobreak >nul");
+            lines.add("  goto wait_spc");
+            lines.add(")");
+            lines.add("rmdir /s /q \"%LOCALAPPDATA%\\SweetPotatoClient-Updater\\git\" 2>nul");
+            if (installedJavaExists) {
+                lines.add("rmdir /s /q \"%LOCALAPPDATA%\\SweetPotatoClient-Updater\\runtime\" 2>nul");
+            }
+            lines.add("del \"%~f0\" 2>nul");
+            lines.add("");
+            String content = String.join("\r\n", lines);
+            Files.writeString(script, content, java.nio.charset.StandardCharsets.US_ASCII);
+            ProcessBuilder builder = new ProcessBuilder(
+                    "cmd.exe", "/c", script.toString()
+            );
+            builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+            builder.redirectError(ProcessBuilder.Redirect.DISCARD);
+            builder.start();
+        } catch (Exception ignored) {
+            // 下一次启动 update.exe 也会再次清理 runtime
+        }
+    }
+
+    private static void deleteRecursively(Path path) throws IOException {
+        if (!Files.exists(path)) {
+            return;
+        }
+        try (var stream = Files.walk(path)) {
+            stream.sorted(java.util.Comparator.reverseOrder()).forEach(item -> {
+                try {
+                    Files.deleteIfExists(item);
+                } catch (IOException ignored) {
+                    // 被占用时留给延迟清理
+                }
+            });
+        }
+    }
+
+    /** 输入 install：选择 versions 目录 → clone 到 <目录>/SweetPotatoClient → 写三套变量 → 清理自释放。 */
     private Path installClient() {
-        String chosen = pickFolder("选择 SweetPotatoClient 全新安装位置");
+        String chosen = pickFolder("选择客户端安装位置（例如 D:\\minecraft\\.minecraft\\versions）");
         if (chosen == null || chosen.isBlank()) {
             Ui.println("  已取消安装。");
             return null;
         }
-        Path dir = Path.of(chosen.trim());
+
+        Path selected = Path.of(chosen.trim()).toAbsolutePath().normalize();
+        Path dir = selected;
+
+        if (dir.getFileName() == null
+                || !dir.getFileName().toString().equalsIgnoreCase("SweetPotatoClient")) {
+            dir = dir.resolve("SweetPotatoClient");
+        }
+
+        if (Files.isDirectory(dir) && isUsableClient(dir)) {
+            Ui.println("  检测到已有客户端，更新环境变量：" + Ui.gray(dir.toString()));
+            writeClientEnvironment(dir);
+            return dir;
+        }
+
         try {
-            if (Files.exists(dir) && Files.list(dir).findAny().isPresent()) {
-                dir = dir.resolve("SweetPotatoClient");
+            if (Files.exists(dir)
+                    && Files.isDirectory(dir)
+                    && Files.list(dir).findAny().isPresent()) {
+                Ui.println(Ui.red("  目标目录已存在且不是有效的 SweetPotatoClient Git 客户端："
+                        + dir));
+                return null;
             }
         } catch (Exception ignored) {
-            // 目录不可读时交给 git clone 报错
+            // 交给 git clone 报错
         }
+
         if (!Git.ready()) {
             Ui.println("  等待 Git 就绪......");
             if (!Git.awaitReady(180_000L)) {
@@ -329,6 +456,7 @@ public final class Main {
                 return null;
             }
         }
+
         Ui.println("  正在克隆客户端到：" + Ui.gray(dir.toString()));
         try {
             Process process = new ProcessBuilder(Git.executable(), "clone",
@@ -344,7 +472,13 @@ public final class Main {
             Ui.println(Ui.red("  克隆失败：" + e.getMessage()));
             return null;
         }
-        writeClientEnvVar(dir);
+
+        if (!isUsableClient(dir)) {
+            Ui.println(Ui.red("  克隆完成但未检测到 SweetPotatoClient Git 客户端：" + dir));
+            return null;
+        }
+
+        writeClientEnvironment(dir);
         return dir;
     }
 

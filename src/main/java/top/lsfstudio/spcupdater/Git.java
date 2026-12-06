@@ -34,6 +34,59 @@ public final class Git {
         return gitExecutable;
     }
 
+    /** 安装成功后切换到客户端自带的 Git，避免继续使用即将删除的 MinGit。 */
+    public static void setExecutable(String executable) {
+        if (executable != null && !executable.isBlank()) {
+            gitExecutable = executable;
+            gitDisplayPath = executable;
+            gitReady = true;
+            gitFailed = false;
+        }
+    }
+
+    /** 用户变量 SweetPotatoClient_Git_PATH，兼容 git 根目录或 git.exe。 */
+    private static String findEnvGit() {
+        try {
+            String configured = System.getenv("SweetPotatoClient_Git_PATH");
+            String found = probeEnvGit(configured);
+            if (found != null) {
+                return found;
+            }
+            String client = System.getenv("SweetPotatoClient_PATH");
+            if (client != null && !client.isBlank()) {
+                return probeEnvGit(Path.of(client.trim().replace("\"", "")).resolve("git").toString());
+            }
+        } catch (Exception ignored) {
+            // 变量非法时继续系统检查
+        }
+        return null;
+    }
+
+    private static String probeEnvGit(String pathText) {
+        if (pathText == null || pathText.isBlank()) {
+            return null;
+        }
+        Path path = Path.of(pathText.trim().replace("\"", ""));
+        List<Path> candidates = new ArrayList<>();
+        if (path.getFileName() != null
+                && path.getFileName().toString().equalsIgnoreCase("git.exe")) {
+            candidates.add(path);
+        }
+        candidates.add(path.resolve("cmd").resolve("git.exe"));
+        candidates.add(path.resolve("bin").resolve("git.exe"));
+        candidates.add(path.resolve("git.exe"));
+        for (Path candidate : candidates) {
+            if (!Files.isRegularFile(candidate)) {
+                continue;
+            }
+            Result probe = runExecutable(candidate.toString(), "--version");
+            if (probe.ok() && probe.first().startsWith("git version")) {
+                return candidate.toString();
+            }
+        }
+        return null;
+    }
+
     /** 后台等待启动器写出 Git 就绪状态（系统 Git 或已释放的 MinGit）。 */
     public static void startReadyMonitor() {
         if (gitReady || monitorStarted) {
@@ -41,6 +94,13 @@ public final class Git {
         }
         monitorStarted = true;
         Thread thread = new Thread(() -> {
+            String env = findEnvGit();
+            if (env != null) {
+                gitExecutable = env;
+                gitDisplayPath = env;
+                gitReady = true;
+                return;
+            }
             Result probe = run(Path.of("."), "--version");
             if (probe.ok() && probe.first().startsWith("git version")) {
                 gitExecutable = "git";
@@ -60,6 +120,12 @@ public final class Git {
                         if (line.startsWith("system|")) {
                             gitExecutable = "git";
                             gitDisplayPath = "系统 PATH";
+                            gitReady = true;
+                            return;
+                        }
+                        if (line.startsWith("env|")) {
+                            gitExecutable = line.substring("env|".length()).trim();
+                            gitDisplayPath = gitExecutable;
                             gitReady = true;
                             return;
                         }
@@ -132,6 +198,31 @@ public final class Git {
     }
 
     private Git() {
+    }
+
+    private static Result runExecutable(String executable, String... args) {
+        List<String> command = new ArrayList<>();
+        command.add(executable);
+        command.addAll(Arrays.asList(args));
+        ProcessBuilder builder = new ProcessBuilder(command);
+        builder.directory(Path.of(".").toFile());
+        builder.redirectErrorStream(true);
+        builder.environment().put("GIT_TERMINAL_PROMPT", "0");
+        builder.environment().put("GIT_PAGER", "cat");
+        try {
+            Process process = builder.start();
+            List<String> lines = new ArrayList<>();
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    lines.add(line);
+                }
+            }
+            return new Result(process.waitFor(), lines);
+        } catch (Exception e) {
+            return new Result(127, List.of(e.toString()));
+        }
     }
 
     public static Result run(Path dir, String... args) {
