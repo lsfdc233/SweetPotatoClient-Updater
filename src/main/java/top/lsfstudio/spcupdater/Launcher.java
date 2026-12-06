@@ -151,6 +151,8 @@ public final class Launcher {
     public static int applyUpdatePull(String sourcePath, String targetPath, String pidText, String repoDir) {
         waitForPid(pidText);
         try {
+            Git.startReadyMonitor();
+            Git.awaitReady(15_000L);
             System.out.println("正在执行 git pull ...");
             ProcessBuilder git = new ProcessBuilder(Git.executable(), "-c", "pull.rebase=false", "pull", "--no-rebase", "--no-edit");
             git.directory(Path.of(repoDir).toFile());
