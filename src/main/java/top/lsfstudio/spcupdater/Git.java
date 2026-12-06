@@ -213,7 +213,7 @@ public final class Git {
         if (base == null || base.isBlank()) {
             base = System.getProperty("java.io.tmpdir");
         }
-        return Path.of(base, "SweetPotatoClient-Updater", "git-status.txt");
+        return Path.of(base, "SweetPotatoClient-Manager", "git-status.txt");
     }
 
     public record Result(int code, List<String> lines) {

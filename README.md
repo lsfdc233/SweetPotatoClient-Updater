@@ -1,4 +1,4 @@
-# SweetPotatoClient-Updater
+# SweetPotatoClient-Manager
 
 SweetPotatoClient 整合包的更新器。默认启动本地 WebUI（随机端口 + 自动打开浏览器），
 也保留旧的控制台 TUI（`--console`）。
@@ -12,7 +12,7 @@ SweetPotatoClient 整合包的更新器。默认启动本地 WebUI（随机端�
 | 菜单 | 说明 |
 |---|---|
 | `[1] 更新 SweetPotatoClient` | `git fetch` 后展示上游提交与文件变更，确认后解锁配置 → `git pull`（失败时按冲突文件清理后重试）→ 回锁配置 → 成功后自动重启更新器 |
-| `[2] 更新 SweetPotatoClient-Updater` | 查询最新 Release → 版本核对 → 下载 `update-<tag>.exe` → SHA-256 校验 → 热替换并重启 |
+| `[2] 更新 SweetPotatoClient-Manager` | 查询最新 Release → 版本核对 → 下载 `SweetPotatoClient-Manager-<tag>.exe` → SHA-256 校验 → 热替换并重启 |
 | `[3] +W 解锁配置文件` | 去掉 `PCL/config.v1.yml` 的只读，供 PCL 修改设置 |
 | `[4] -W 回锁配置文件` | 把 Java 路径改回内置 JDK 相对路径，并恢复只读 |
 | `[5] 退出` | 退出 |
@@ -33,7 +33,7 @@ WebUI 默认在 `127.0.0.1` 的随机端口启动，仅本机可访问，并在�
 
 - Java：`SweetPotatoClient_Java_PATH` → 系统 Java → 内置 runtime
 - Git：`SweetPotatoClient_Git_PATH` → 系统 PATH 中的 Git → 内置 MinGit
-- 客户端：`SweetPotatoClient_PATH` → update.exe 所在客户端目录
+- 客户端：`SweetPotatoClient_PATH` → Manager 所在客户端目录
 
 首次安装时选择客户端安装目录（例如 `D:\minecraft\.minecraft\versions`），
 会克隆到 `<选择目录>\SweetPotatoClient`，并写入：
@@ -44,18 +44,18 @@ SweetPotatoClient_Git_PATH  = <客户端根目录>\git
 SweetPotatoClient_Java_PATH = <客户端根目录>\jdk-25.0.5.0.3
 ```
 
-安装成功后，自释放的 `%LOCALAPPDATA%\SweetPotatoClient-Updater\git`
+安装成功后，自释放的 `%LOCALAPPDATA%\SweetPotatoClient-Manager\git`
 和内置 Java runtime 会在更新器退出后清理。
 
 ## 更新器自更新（[2]）
 
 1. 请求 `GET /api/v1/repos/LiSFeDCo/SweetPotatoClient-Updater/releases/latest`；
 2. 读 `tag_name`（如 `v0.0.3-00038`）与本地版本比较；
-3. 在附件里找 `update-<tag>.exe`，并找同名 `.sha256`；
-4. 下载到 `update.exe.new`，用 `.sha256` 校验（**没有校验文件会拒绝更新**）；
-5. 热替换：把当前 `update.exe` 复制成临时「替换助手」→ 当前进程退出 → 助手覆盖 `update.exe` 并重启新版本。
+3. 在附件里找 `SweetPotatoClient-Manager-<tag>.exe`，并找同名 `.sha256`；
+4. 下载到 `SweetPotatoClient-Manager.exe.new`，用 `.sha256` 校验（**没有校验文件会拒绝更新**）；
+5. 热替换：把当前 `SweetPotatoClient-Manager.exe` 复制成临时「替换助手」→ 当前进程退出 → 助手覆盖 `SweetPotatoClient-Manager.exe` 并重启新版本。
 
-> Release 发布要求：附件名必须是 `update-vX.Y.Z-NNNNN.exe`，并同时上传 `update-vX.Y.Z-NNNNN.exe.sha256`
+> Release 发布要求：附件名必须是 `SweetPotatoClient-Manager-vX.Y.Z-NNNNN.exe`，并同时上传 `SweetPotatoClient-Manager-vX.Y.Z-NNNNN.exe.sha256`
 > （内容为 `<hash>  <文件名>`，GNU sha256sum 格式）。
 
 ## 构建
@@ -75,37 +75,37 @@ gradlew.bat --no-daemon build
 产物：
 
 ```
-SweetPotatoClient\update.exe                          <- 直接生成到客户端根目录（单文件，约 30 KB）
-SweetPotatoClient-Updater\dist\update-<版本号>.exe    <- 带版本号的 Release 副本（如 update-v0.0.3-00038.exe）
-SweetPotatoClient-Updater\build\libs\SweetPotatoClient-Updater-<版本号>.jar
+SweetPotatoClient\SweetPotatoClient-Manager.exe                          <- 直接生成到客户端根目录（单文件，约 30 KB）
+SweetPotatoClient-Manager\dist\SweetPotatoClient-Manager-<版本号>.exe    <- 带版本号的 Release 副本（如 SweetPotatoClient-Manager-v0.0.3-00038.exe）
+SweetPotatoClient-Manager\build\libs\SweetPotatoClient-Manager-<版本号>.jar
 ```
 
-> `update.exe` 是单文件启动器：内置了 `update.jar`，运行时自动使用客户端自带的 JDK
+> `SweetPotatoClient-Manager.exe` 是单文件启动器：内置了 `update.jar`，运行时自动使用客户端自带的 JDK
 > （`jdk-*/bin/java.exe`），不需要额外的 `runtime/` 目录。
-> 每次 `gradlew build` / `build.bat` 都会把新的 `update.exe` 输出到 `SweetPotatoClient` 根目录。
+> 每次 `gradlew build` / `build.bat` 都会把新的 `SweetPotatoClient-Manager.exe` 输出到 `SweetPotatoClient` 根目录。
 
-可选：需要自带运行时的 app-image 时执行 `gradlew packageExe`，输出到 `dist/update/update.exe`。
+可选：需要自带运行时的 app-image 时执行 `gradlew packageExe`，输出到 `dist/SweetPotatoClient-Manager`。
 
 ## 运行
 
-把 `update.exe` 放到 `SweetPotatoClient` 根目录即可双击运行；默认启动本地 WebUI
+把 `SweetPotatoClient-Manager.exe` 放到 `SweetPotatoClient` 根目录即可双击运行；默认启动本地 WebUI
 （随机端口，自动打开浏览器）。
 
 ```bat
-update.exe                        :: 启动 WebUI（随机端口 + 自动浏览器）
-update.exe --console              :: 使用旧控制台 TUI
-update.exe --no-browser           :: 启动 WebUI 但不自动打开浏览器
-update.exe --client=D:\path\to\SweetPotatoClient
-update.exe --color                :: 强制彩色（默认自动检测）
-update.exe --no-color             :: 关闭颜色
-update.exe --version              :: 显示版本
-update.exe update [-y]            :: 直接执行客户端更新（-y 自动确认，无交互）
-update.exe updater-update         :: 直接更新更新器
+SweetPotatoClient-Manager.exe                        :: 启动 WebUI（随机端口 + 自动浏览器）
+SweetPotatoClient-Manager.exe --console              :: 使用旧控制台 TUI
+SweetPotatoClient-Manager.exe --no-browser           :: 启动 WebUI 但不自动打开浏览器
+SweetPotatoClient-Manager.exe --client=D:\path\to\SweetPotatoClient
+SweetPotatoClient-Manager.exe --color                :: 强制彩色（默认自动检测）
+SweetPotatoClient-Manager.exe --no-color             :: 关闭颜色
+SweetPotatoClient-Manager.exe --version              :: 显示版本
+SweetPotatoClient-Manager.exe update [-y]            :: 直接执行客户端更新（-y 自动确认，无交互）
+SweetPotatoClient-Manager.exe updater-update         :: 直接更新更新器
 ```
 
 颜色：
 
-- 由 `update.exe` 启动时给控制台打开 ANSI/VT 转义（`SetConsoleMode` + `ENABLE_VIRTUAL_TERMINAL_PROCESSING`），
+- 由 `SweetPotatoClient-Manager.exe` 启动时给控制台打开 ANSI/VT 转义（`SetConsoleMode` + `ENABLE_VIRTUAL_TERMINAL_PROCESSING`），
   所以 cmd / conhost / Windows Terminal 都能显示彩色；
 - 直接 `java -jar update.jar` 运行时，只有 Windows Terminal 等原生支持 ANSI 的终端才会彩色；
 - 设置环境变量 `NO_COLOR=1` 可强制关闭彩色。
@@ -117,7 +117,7 @@ update.exe updater-update         :: 直接更新更新器
 - 唯一来源是仓库根目录的 **`VERSION`** 文件；构建脚本和运行时（jar 内 `version.txt`）都读它，不会出现两处不一致；
 - 构建号递增：`gradlew.bat bumpVersion`（例：`v0.0.3-00037` → `v0.0.3-00038`）；
 - 要手改版本：直接编辑 `VERSION` 文件后重新构建；
-- `update.exe --version` 和主菜单里的「更新器版本」都显示该值。
+- `SweetPotatoClient-Manager.exe --version` 和主菜单里的「更新器版本」都显示该值。
 
 ## 目录
 

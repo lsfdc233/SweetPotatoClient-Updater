@@ -1,1 +1,1 @@
-rootProject.name = "SweetPotatoClient-Updater"
+rootProject.name = "SweetPotatoClient-Manager"

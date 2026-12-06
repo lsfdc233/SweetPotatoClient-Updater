@@ -208,7 +208,7 @@ public final class Main {
     /**
      * 解析客户端目录：
      * A. 环境变量 SweetPotatoClient_PATH
-     * B. update.exe 同级目录是否为客户端（json / jar / .git）
+     * B. Manager.exe 同级目录是否为客户端（json / jar / .git）
      * 都不满足时提示用户输入路径或 install（文件选择器 + git clone）。
      */
     private Path resolveClientPath() {
@@ -251,7 +251,7 @@ public final class Main {
         }
         if (localClient != null) {
             if (envClient != null && !isSameDirectory(envClient, localClient)) {
-                Ui.println(Ui.yellow("  环境变量路径与 update.exe 所在客户端不一致，改用 update.exe 所在目录。"));
+                Ui.println(Ui.yellow("  环境变量路径与 Manager 所在客户端不一致，改用 Manager 所在目录。"));
                 Ui.println(Ui.gray("    环境变量：" + envClient));
                 Ui.println(Ui.gray("    实际使用：" + localClient));
                 writeClientEnvironment(localClient);
@@ -523,7 +523,7 @@ public final class Main {
             return;
         }
 
-        Path updaterDir = Path.of(localAppData, "SweetPotatoClient-Updater");
+        Path updaterDir = Path.of(localAppData, "SweetPotatoClient-Manager");
         Path bundledGit = updaterDir.resolve("git");
         Path bundledRuntime = updaterDir.resolve("runtime");
         boolean installedGitExists = installedGit != null
@@ -556,9 +556,9 @@ public final class Main {
             lines.add("  timeout /t 1 /nobreak >nul");
             lines.add("  goto wait_spc");
             lines.add(")");
-            lines.add("rmdir /s /q \"%LOCALAPPDATA%\\SweetPotatoClient-Updater\\git\" 2>nul");
+            lines.add("rmdir /s /q \"%LOCALAPPDATA%\\SweetPotatoClient-Manager\\git\" 2>nul");
             if (installedJavaExists) {
-                lines.add("rmdir /s /q \"%LOCALAPPDATA%\\SweetPotatoClient-Updater\\runtime\" 2>nul");
+                lines.add("rmdir /s /q \"%LOCALAPPDATA%\\SweetPotatoClient-Manager\\runtime\" 2>nul");
             }
             lines.add("del \"%~f0\" 2>nul");
             lines.add("");
@@ -571,7 +571,7 @@ public final class Main {
             builder.redirectError(ProcessBuilder.Redirect.DISCARD);
             builder.start();
         } catch (Exception ignored) {
-            // 下一次启动 update.exe 也会再次清理 runtime
+            // 下一次启动 Manager 也会再次清理 runtime
         }
     }
 
@@ -744,9 +744,9 @@ public final class Main {
     }
 
     private static void printHelp() {
-        System.out.println("SweetPotatoClient Updater " + UpdaterInfo.VERSION);
+        System.out.println("SweetPotatoClient Manager " + UpdaterInfo.VERSION);
         System.out.println();
-        System.out.println("用法：update.exe [选项]");
+        System.out.println("用法：SweetPotatoClient-Manager.exe [选项]");
         System.out.println();
         System.out.println("  启动器默认打开本机 WebUI（随机端口，自动调用浏览器）。");
         System.out.println();
@@ -880,7 +880,7 @@ public final class Main {
         if (!Git.isRepo(client)) {
             Ui.clear();
             Ui.println(Ui.red("  当前目录不是 git 仓库：" + client));
-            Ui.println(Ui.gray("  请把 update.exe 放到 SweetPotatoClient 根目录，或用 --client=<目录> 指定。"));
+            Ui.println(Ui.gray("  请把 SweetPotatoClient-Manager.exe 放到 SweetPotatoClient 根目录，或用 --client=<目录> 指定。"));
             Ui.pause("按 Enter 退出...");
             return;
         }
@@ -1029,7 +1029,7 @@ public final class Main {
         }
         Ui.println();
         Ui.println("  " + Ui.cyan("[1]") + " 更新 SweetPotatoClient");
-        Ui.println("  " + Ui.cyan("[2]") + " 更新 SweetPotatoClient-Updater"
+        Ui.println("  " + Ui.cyan("[2]") + " 更新 SweetPotatoClient-Manager"
                 + (newer ? Ui.yellow("  ← 新版本 " + displayVersion(latestRelease.tag())) : ""));
         Ui.println("  " + Ui.cyan("[3]") + " +W 解锁配置文件（PCL 修改设置前）");
         Ui.println("  " + Ui.cyan("[4]") + " -W 回锁配置文件（内置 JDK 路径 + 只读）");
@@ -1151,7 +1151,7 @@ public final class Main {
         }
         if (updaterInIncoming) {
             if (autoMode) {
-                // 自动模式（已经从 update.exe.old 启动）：update.exe 路径已让出，继续普通 pull
+                // 自动模式（已经从 .old 启动）：可执行文件路径已让出，继续普通 pull
             } else {
                 Path renamed = renameRunningUpdater();
                 if (renamed != null) {
@@ -1241,7 +1241,7 @@ public final class Main {
         try {
             Path exe = Launcher.selfExe();
             if (exe == null) {
-                Ui.println(Ui.red("  无法定位当前 update.exe，无法延迟更新。"));
+                Ui.println(Ui.red("  无法定位当前 SweetPotatoClient-Manager.exe，无法延迟更新。"));
                 returnHome();
                 return false;
             }
@@ -1298,7 +1298,7 @@ public final class Main {
     }
     /**
      * 无法自动处理的更新异常：强制把客户端同步到上游。
-     * 会丢弃本地未提交的改动（git reset --hard），但不会删除被 .gitignore 忽略的文件（如 update.exe）。
+     * 会丢弃本地未提交的改动（git reset --hard），但不会删除被 .gitignore 忽略的文件（如 Manager.exe）。
      */
     private boolean forceSyncToUpstream(String upstream) {
         String target = upstream;
@@ -1356,11 +1356,11 @@ public final class Main {
         }
     }
 
-    // ------------------------------------------------------------ 2 更新更新器
+    // ------------------------------------------------------------ 2 更新 Manager
 
     /** @return true 表示已启动热替换，需要退出当前进程 */
     private boolean updateUpdater() {
-        Ui.title("更新 SweetPotatoClient-Updater");
+        Ui.title("更新 SweetPotatoClient-Manager");
         reportProgress(2, "查询更新器版本");
         Ui.println("  当前版本：" + Ui.cyan(UpdaterInfo.VERSION));
         Ui.println("  正在查询最新 Release...");
@@ -1384,19 +1384,27 @@ public final class Main {
         }
         reportProgress(15, "核对版本");
 
-        String expectedName = "update-" + release.tag() + ".exe";
-        String expectedNameV = release.tag().startsWith("v")
-                ? expectedName
-                : "update-v" + release.tag() + ".exe";
-        ReleaseClient.Asset exeAsset = release.asset(expectedName).orElse(null);
-        if (exeAsset == null) {
-            exeAsset = release.asset(expectedNameV).orElse(null);
+        String tag = release.tag();
+        String versionTag = tag.startsWith("v") ? tag : "v" + tag;
+        String[] expectedNames = {
+                "SweetPotatoClient-Manager-" + tag + ".exe",
+                "SweetPotatoClient-Manager-" + versionTag + ".exe",
+                "SweetPotatoClient-Manager.exe",
+                "update-" + tag + ".exe",
+                "update-" + versionTag + ".exe"
+        };
+        ReleaseClient.Asset exeAsset = null;
+        for (String name : expectedNames) {
+            exeAsset = release.asset(name).orElse(null);
+            if (exeAsset != null) {
+                break;
+            }
         }
         if (exeAsset == null) {
             exeAsset = release.firstUpdateExe().orElse(null);
         }
         if (exeAsset == null) {
-            Ui.println("  " + Ui.red("该 Release 没有可用的 update-*.exe 附件。"));
+            Ui.println("  " + Ui.red("该 Release 没有可用的 Manager/update exe 附件。"));
             returnHome();
             return false;
         }
@@ -1425,7 +1433,7 @@ public final class Main {
         }
         String exeEnv = Launcher.selfExeEnv();
         if (exeEnv == null || exeEnv.isBlank()) {
-            Ui.println("  " + Ui.red("自更新需要由 update.exe 启动（当前不是）。"));
+            Ui.println("  " + Ui.red("自更新需要由 SweetPotatoClient-Manager.exe 启动（当前不是）。"));
             returnHome();
             return false;
         }
@@ -1485,7 +1493,7 @@ public final class Main {
             builder.directory(exe.getParent().toFile());
             builder.inheritIO();
             builder.start();
-            // 助手已经启动；此时再通知 WebUI 退出父 update.exe，
+            // 助手已经启动；此时再通知 WebUI 退出父 SweetPotatoClient-Manager.exe，
             // 让助手可以在父进程释放文件后完成覆盖。
             reportApply();
         } catch (Exception e) {
@@ -1499,7 +1507,7 @@ public final class Main {
     }
 
     /**
-     * 复制当前 update.exe 到临时目录，作为“替换助手”运行。
+     * 复制当前 SweetPotatoClient-Manager.exe 到临时目录，作为“替换助手”运行。
      * 助手不依赖新版本里是否有替换逻辑，也能覆盖正在运行的旧 exe。
      */
     private static Path createApplyHelper(Path exe) throws IOException {
@@ -1576,12 +1584,21 @@ public final class Main {
         }
     }
 
-    /** 自动流程结束后：优先拉起 pull 下来的 update.exe；若没有则把 .old 还原。 */
+    /** 默认可执行文件：优先 SweetPotatoClient-Manager.exe，兼容旧 update.exe。 */
+    private static Path defaultExe(Path clientRoot) {
+        Path manager = clientRoot.resolve("SweetPotatoClient-Manager.exe");
+        if (Files.isRegularFile(manager)) {
+            return manager;
+        }
+        return clientRoot.resolve("update.exe");
+    }
+
+    /** 自动流程结束后：优先拉起 pull 下来的 Manager；若没有则把 .old 还原。 */
     private void launchCanonicalIfNeeded() {
         String selfEnv = Launcher.selfExeEnv();
         Path canonical = selfEnv != null && !selfEnv.isBlank()
                 ? Path.of(selfEnv).toAbsolutePath()
-                : client.resolve("update.exe");
+                : defaultExe(client);
         Path old = canonical.resolveSibling(canonical.getFileName().toString() + ".old");
         try {
             if (!Files.isRegularFile(canonical) && Files.isRegularFile(old)) {
@@ -1628,7 +1645,7 @@ public final class Main {
     private boolean startUpdaterSelfUpdate(String upstream, String updaterRel) {
         String env = Launcher.selfExeEnv();
         if (env == null || env.isBlank()) {
-            Ui.println("  " + Ui.red("无法定位当前 update.exe，请通过 update.exe 启动。"));
+            Ui.println("  " + Ui.red("无法定位当前 SweetPotatoClient-Manager.exe，请通过 SweetPotatoClient-Manager.exe 启动。"));
             returnHome();
             return false;
         }
@@ -1660,13 +1677,13 @@ public final class Main {
         }
         return true;
     }
-    /** 当前 update.exe 的路径（由启动器通过 SPC_UPDATER_EXE 传入）。 */
+    /** 当前 SweetPotatoClient-Manager.exe 的路径（由启动器通过 SPC_UPDATER_EXE 传入）。 */
     private Path currentExePath() {
         String fromEnv = Launcher.selfExeEnv();
         if (fromEnv != null && !fromEnv.isBlank()) {
             return Path.of(fromEnv).toAbsolutePath();
         }
-        Path candidate = client.resolve("update.exe");
+        Path candidate = defaultExe(client);
         return Files.isRegularFile(candidate) ? candidate.toAbsolutePath() : null;
     }
 
@@ -1694,7 +1711,7 @@ public final class Main {
         return "1".equals(System.getenv("SPC_UPDATER_PROGRESS"));
     }
 
-    /** 更新器即将启动替换助手；WebUI 收到后需要退出父 update.exe。 */
+    /** 更新器即将启动替换助手；WebUI 收到后需要退出父 SweetPotatoClient-Manager.exe。 */
     private static void reportApply() {
         if (progressEnabled()) {
             System.out.println("##APPLY");

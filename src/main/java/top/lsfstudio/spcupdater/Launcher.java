@@ -141,14 +141,14 @@ public final class Launcher {
         Path source = Path.of(sourcePath);
         Path target = Path.of(targetPath);
         if (!Files.isRegularFile(source)) {
-            System.err.println("[SweetPotatoClient-Updater] 待替换文件不存在：" + sourcePath);
+            System.err.println("[SweetPotatoClient-Manager] 待替换文件不存在：" + sourcePath);
             return 2;
         }
         try {
             copyWithRetry(source, target);
             Files.deleteIfExists(source);
         } catch (Exception e) {
-            System.err.println("[SweetPotatoClient-Updater] 替换失败：" + e.getMessage());
+            System.err.println("[SweetPotatoClient-Manager] 替换失败：" + e.getMessage());
             return 4;
         }
         startTarget(target);
@@ -168,10 +168,10 @@ public final class Launcher {
             git.environment().put("GIT_TERMINAL_PROMPT", "0");
             Process process = git.start();
             if (process.waitFor() != 0) {
-                System.err.println("[SweetPotatoClient-Updater] git pull 返回 " + process.exitValue() + "，可稍后在更新器里重试。");
+                System.err.println("[SweetPotatoClient-Manager] git pull 返回 " + process.exitValue() + "，可稍后在更新器里重试。");
             }
         } catch (Exception e) {
-            System.err.println("[SweetPotatoClient-Updater] git pull 失败：" + e.getMessage());
+            System.err.println("[SweetPotatoClient-Manager] git pull 失败：" + e.getMessage());
         }
         return applyUpdate(sourcePath, targetPath, pidText);
     }

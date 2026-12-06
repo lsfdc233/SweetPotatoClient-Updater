@@ -1,4 +1,4 @@
-// SweetPotatoClient 更新器启动器（单文件 update.exe）
+// SweetPotatoClient Manager 启动器（单文件 SweetPotatoClient-Manager.exe）
 // 由 Gradle 的 buildExe 任务用 csc 编译；内置 update.jar，运行时用客户端自带的 JDK。
 // 兼容 C# 5（.NET Framework 4.x 的 csc）。
 using System;
@@ -150,7 +150,7 @@ internal static class UpdateLauncher
             {
                 if (!File.Exists(args[1]))
                 {
-                    Console.Error.WriteLine("[SweetPotatoClient-Updater] 待替换文件不存在：" + args[1]);
+                    Console.Error.WriteLine("[SweetPotatoClient-Manager] 待替换文件不存在：" + args[1]);
                     return 2;
                 }
                 return ApplyUpdate(args[1], args[2], args[3]);
@@ -162,7 +162,7 @@ internal static class UpdateLauncher
 
             string gitBase = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SweetPotatoClient-Updater");
+                "SweetPotatoClient-Manager");
             try
             {
                 Directory.CreateDirectory(gitBase);
@@ -229,10 +229,10 @@ internal static class UpdateLauncher
     {
         if (GetConsoleWindow() == IntPtr.Zero)
         {
-            MessageBoxW(IntPtr.Zero, message, "SweetPotatoClient-Updater", 0x10);
+            MessageBoxW(IntPtr.Zero, message, "SweetPotatoClient-Manager", 0x10);
             return;
         }
-        Console.Error.WriteLine("[SweetPotatoClient-Updater] " + message);
+        Console.Error.WriteLine("[SweetPotatoClient-Manager] " + message);
         try
         {
             Console.WriteLine("按 Enter 退出...");
@@ -282,14 +282,14 @@ internal static class UpdateLauncher
         return null;
     }
 
-    /// <summary>把内嵌的 runtime.zip 解压到 %LOCALAPPDATA%\SweetPotatoClient-Updater\runtime。</summary>
+    /// <summary>把内嵌的 runtime.zip 解压到 %LOCALAPPDATA%\SweetPotatoClient-Manager\runtime。</summary>
     private static string EnsureEmbeddedRuntime()
     {
         try
         {
             string baseDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SweetPotatoClient-Updater");
+                "SweetPotatoClient-Manager");
             string runtime = Path.Combine(baseDir, "runtime");
             string java = Path.Combine(runtime, "bin", "java.exe");
             if (File.Exists(java))
@@ -627,7 +627,7 @@ internal static class UpdateLauncher
         {
             string runtime = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SweetPotatoClient-Updater", "runtime");
+                "SweetPotatoClient-Manager", "runtime");
             if (Directory.Exists(runtime))
             {
                 Directory.Delete(runtime, true);
@@ -911,7 +911,7 @@ internal static class UpdateLauncher
             return jar;
         }
     }
-    /// <summary>先 git pull（此时旧 update.exe 已退出，可写），再热替换并重启。</summary>
+    /// <summary>先 git pull（此时旧 Manager.exe 已退出，可写），再热替换并重启。</summary>
     /// <summary>优先用内置 MinGit 的绝对路径（从 git-status.txt 读取），否则用 PATH 里的 git。</summary>
     private static string ResolveGitExecutable()
     {
@@ -919,7 +919,7 @@ internal static class UpdateLauncher
         {
             string statusFile = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SweetPotatoClient-Updater", "git-status.txt");
+                "SweetPotatoClient-Manager", "git-status.txt");
             if (File.Exists(statusFile))
             {
                 string line = File.ReadAllText(statusFile).Trim();
@@ -1003,7 +1003,7 @@ internal static class UpdateLauncher
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine("[SweetPotatoClient-Updater] git 执行失败：" + e.Message);
+            Console.Error.WriteLine("[SweetPotatoClient-Manager] git 执行失败：" + e.Message);
             return -1;
         }
     }
@@ -1054,13 +1054,13 @@ internal static class UpdateLauncher
                 process.WaitForExit();
                 if (process.ExitCode != 0)
                 {
-                    Console.Error.WriteLine("[SweetPotatoClient-Updater] git pull 返回 " + process.ExitCode + "，可稍后在更新器里重试。");
+                    Console.Error.WriteLine("[SweetPotatoClient-Manager] git pull 返回 " + process.ExitCode + "，可稍后在更新器里重试。");
                 }
             }
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine("[SweetPotatoClient-Updater] git pull 失败：" + e.Message);
+            Console.Error.WriteLine("[SweetPotatoClient-Manager] git pull 失败：" + e.Message);
         }
 
         return ApplyUpdate(sourcePath, targetPath, "0");
@@ -1094,7 +1094,7 @@ internal static class UpdateLauncher
         if (last != null)
         {
             Log(dir, "替换失败：" + last.Message);
-            Console.Error.WriteLine("[SweetPotatoClient-Updater] 替换失败：" + last.Message);
+            Console.Error.WriteLine("[SweetPotatoClient-Manager] 替换失败：" + last.Message);
             Console.Error.WriteLine("新版本文件：" + sourcePath);
             Console.Error.WriteLine("请手动把它复制为：" + targetPath);
             return 4;

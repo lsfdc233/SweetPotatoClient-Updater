@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
-/** 更新器自身的版本与项目地址。 */
+/** Manager 自身的版本与项目地址。 */
 public final class UpdaterInfo {
     /** 版本格式：v主.次.修订-构建号；运行时读取构建时写入的 version.txt。 */
     public static final String VERSION = loadVersion();

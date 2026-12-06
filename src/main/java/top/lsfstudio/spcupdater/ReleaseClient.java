@@ -47,8 +47,11 @@ public final class ReleaseClient {
 
         public Optional<Asset> firstUpdateExe() {
             return assets.stream()
-                    .filter(a -> a.name().toLowerCase(Locale.ROOT).endsWith(".exe"))
-                    .filter(a -> a.name().toLowerCase(Locale.ROOT).contains("update"))
+                    .filter(a -> {
+                        String name = a.name().toLowerCase(Locale.ROOT);
+                        return name.endsWith(".exe")
+                                && (name.contains("manager") || name.contains("update"));
+                    })
                     .findFirst();
         }
     }
@@ -183,7 +186,7 @@ public final class ReleaseClient {
     }
 
     private static String userAgent() {
-        return "SweetPotatoClient-Updater/" + UpdaterInfo.VERSION;
+        return "SweetPotatoClient-Manager/" + UpdaterInfo.VERSION;
     }
 
     private static String hex(byte[] bytes) {

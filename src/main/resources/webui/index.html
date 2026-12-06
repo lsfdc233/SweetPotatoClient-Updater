@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SweetPotatoClient Updater</title>
+<title>SweetPotatoClient Manager</title>
 <style>
 :root{
   --bg:#f4f7fb;
@@ -276,14 +276,14 @@ a{color:inherit;text-decoration:none}
       <div class="brand-mark">SP</div>
       <div class="brand-text">
         <div class="brand-name">SweetPotato</div>
-        <div class="brand-sub">Client Updater</div>
+        <div class="brand-sub">Client Manager</div>
       </div>
     </div>
     <nav class="nav">
       <div class="nav-title">控制台</div>
       <a href="#overview" class="active"><i class="nav-dot"></i><span>概览</span></a>
       <a href="#client"><i class="nav-dot"></i><span>客户端更新</span></a>
-      <a href="#updater"><i class="nav-dot"></i><span>更新器</span></a>
+      <a href="#updater"><i class="nav-dot"></i><span>管理器</span></a>
       <a href="#config"><i class="nav-dot"></i><span>配置锁</span></a>
       <a href="#paths"><i class="nav-dot"></i><span>路径与环境</span></a>
       <a href="#activity"><i class="nav-dot"></i><span>运行日志</span></a>
@@ -297,7 +297,7 @@ a{color:inherit;text-decoration:none}
 
   <main class="main">
     <header class="topbar">
-      <div class="crumb"><span>SweetPotatoClient</span><span>/</span><b>Updater</b></div>
+      <div class="crumb"><span>SweetPotatoClient</span><span>/</span><b>Manager</b></div>
       <div class="top-actions">
         <span class="pill" id="serverPill"><i class="dot"></i><span>本地服务</span></span>
         <span class="pill blue" id="versionPill">v-</span>
@@ -315,13 +315,13 @@ a{color:inherit;text-decoration:none}
             <p>检查 Git 状态、同步客户端、切换配置锁、维护安装路径；所有操作都在本机浏览器内完成。</p>
             <div class="hero-actions">
               <button class="btn primary" type="button" data-action="client-update">更新客户端</button>
-              <button class="btn" type="button" data-action="updater-update">检查更新器</button>
+              <button class="btn" type="button" data-action="updater-update">检查管理器更新</button>
               <button class="btn" type="button" id="openFolderBtn">打开客户端目录</button>
             </div>
           </div>
           <div class="hero-version">
             <div class="ver" id="heroVersion">v-</div>
-            <div class="sub">CURRENT UPDATER</div>
+            <div class="sub">CURRENT MANAGER</div>
           </div>
         </div>
       </section>
@@ -381,12 +381,12 @@ a{color:inherit;text-decoration:none}
               <div class="rows">
                 <div class="row"><span class="k">当前版本</span><span class="v mono" id="updaterVersion">-</span></div>
                 <div class="row"><span class="k">云端版本</span><span class="v" id="cloudVersion">-</span></div>
-                <div class="row"><span class="k">更新器仓库</span><span class="v mono" id="updaterRepo">-</span></div>
+                <div class="row"><span class="k">Manager 仓库</span><span class="v mono" id="updaterRepo">-</span></div>
               </div>
               <div class="flex" style="margin-top:16px">
                 <span class="small muted">通过 Release 下载并校验 SHA-256 后热替换。</span>
                 <span class="spacer"></span>
-                <button class="btn sm" type="button" data-action="updater-update">检查更新器</button>
+                <button class="btn sm" type="button" data-action="updater-update">检查管理器更新</button>
               </div>
             </div>
           </section>
@@ -442,7 +442,7 @@ a{color:inherit;text-decoration:none}
         </div>
         <div class="taskbar" id="taskbar"><span class="spinner"></span><span id="taskText">任务执行中...</span></div>
         <div class="log-panel">
-          <div class="log-head"><span id="logTitle">updater.log</span><span>UTF-8 · localhost</span></div>
+          <div class="log-head"><span id="logTitle">manager.log</span><span>UTF-8 · localhost</span></div>
           <div class="log" id="log"><span class="empty">等待操作...</span></div>
         </div>
       </section>
@@ -636,7 +636,7 @@ a{color:inherit;text-decoration:none}
     if (running) {
       $("taskText").textContent = (task.title || "任务执行中") + " · 请稍候...";
     }
-    $("logTitle").textContent = "updater.log" + (task && task.title ? " · " + task.title : "");
+    $("logTitle").textContent = "manager.log" + (task && task.title ? " · " + task.title : "");
 
     const lines = (task && task.log && task.log.length) ? task.log : [];
     const logNode = $("log");
@@ -752,8 +752,8 @@ a{color:inherit;text-decoration:none}
     const isClient = kind === "client";
     state.wizard = { kind, stage: "checking", info: null, task: null };
     $("wizardVersion").textContent = state.data ? state.data.version : "-";
-    $("wizardKicker").textContent = isClient ? "CLIENT UPDATE" : "UPDATER UPDATE";
-    $("wizardTitle").textContent = isClient ? "更新 SweetPotatoClient" : "更新 SweetPotatoClient-Updater";
+    $("wizardKicker").textContent = isClient ? "CLIENT UPDATE" : "MANAGER UPDATE";
+    $("wizardTitle").textContent = isClient ? "更新 SweetPotatoClient" : "更新 SweetPotatoClient-Manager";
     $("wizardMask").classList.add("show");
     wizardRender();
     checkUpdate(kind);
@@ -866,12 +866,12 @@ a{color:inherit;text-decoration:none}
         ? "这是最后一次确认。点击“确认并执行”后会立即修改本地文件。"
         : (wizard.kind === "client"
           ? "更新期间会先解锁 PCL 配置，拉取完成后自动回锁。请确认当前没有正在运行的游戏实例。"
-          : "更新器会下载新版本并校验 SHA-256，然后热替换 update.exe。更新完成后建议重新打开更新器。");
+          : "更新器会下载新版本并校验 SHA-256，然后热替换 SweetPotatoClient-Manager.exe。更新完成后建议重新打开更新器。");
       $("wizardConfirmWarning").textContent = second
         ? "更新过程中请不要关闭窗口或强制结束更新器。"
         : (wizard.kind === "client"
           ? "WebUI 安全模式不会在失败时自动 reset --hard；失败会保留现场并显示日志。"
-          : "如果下载或校验失败，当前 update.exe 不会被替换。");
+          : "如果下载或校验失败，当前 SweetPotatoClient-Manager.exe 不会被替换。");
       next.textContent = second ? "确认并执行" : "开始更新";
       wizardSetStep(3);
       return;

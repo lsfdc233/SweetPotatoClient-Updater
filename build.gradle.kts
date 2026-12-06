@@ -38,7 +38,7 @@ tasks.jar {
     manifest {
         attributes(
             "Main-Class" to "top.lsfstudio.spcupdater.Main",
-            "Implementation-Title" to "SweetPotatoClient-Updater",
+            "Implementation-Title" to "SweetPotatoClient-Manager",
             "Implementation-Version" to project.version.toString()
         )
     }
@@ -124,19 +124,20 @@ tasks.register("prepareMinGit") {
 }
 tasks.register<Exec>("buildExe") {
     group = "distribution"
-    description = "生成单文件 update.exe 到 SweetPotatoClient 根目录"
+    description = "生成单文件 SweetPotatoClient-Manager.exe 到 SweetPotatoClient 根目录"
     dependsOn(tasks.jar, "runtimeZip", "prepareMinGit")
-    val jarFile = layout.buildDirectory.file("libs/SweetPotatoClient-Updater-${project.version}.jar").get().asFile
+    val jarFile = layout.buildDirectory.file("libs/SweetPotatoClient-Manager-${project.version}.jar").get().asFile
     val runtimeZipFile = layout.buildDirectory.file("runtime-zip/runtime.zip").get().asFile
     val launcherSource = layout.projectDirectory.file("launcher/UpdateLauncher.cs").asFile
-    // -PskipClientCopy=true：只产出 dist 里的带版本号副本，不覆盖客户端根目录的 update.exe
+    // -PskipClientCopy=true：只产出 dist 里的带版本号副本，不覆盖客户端根目录
     val skipClientCopy = (project.findProperty("skipClientCopy") as String?)?.toBoolean() ?: false
     val outExe = if (skipClientCopy) {
-        layout.buildDirectory.file("exe/update.exe").get().asFile
+        layout.buildDirectory.file("exe/SweetPotatoClient-Manager.exe").get().asFile
     } else {
-        clientRoot.file("update.exe").asFile
+        clientRoot.file("SweetPotatoClient-Manager.exe").asFile
     }
-    val releaseCopy = layout.projectDirectory.dir("dist").file("update-${updaterVersion}.exe").asFile
+    val releaseCopy = layout.projectDirectory.dir("dist").file("SweetPotatoClient-Manager-${updaterVersion}.exe").asFile
+    val legacyReleaseCopy = layout.projectDirectory.dir("dist").file("update-${updaterVersion}.exe").asFile
 
     inputs.file(jarFile)
     inputs.file(launcherSource)
@@ -144,6 +145,7 @@ tasks.register<Exec>("buildExe") {
     inputs.file(minGitZip)
     outputs.file(outExe)
     outputs.file(releaseCopy)
+    outputs.file(legacyReleaseCopy)
 
     doFirst {
         outExe.parentFile.mkdirs()
@@ -156,14 +158,16 @@ tasks.register<Exec>("buildExe") {
             waited += 200
         }
         if (outExe.exists()) {
-            throw GradleException("无法覆盖 ${outExe.absolutePath}：请先关闭正在运行的 update.exe")
+            throw GradleException("无法覆盖 ${outExe.absolutePath}：请先关闭正在运行的 SweetPotatoClient-Manager.exe")
         }
-        logger.lifecycle("生成单文件更新器 ${updaterVersion}：${outExe.absolutePath}")
+        logger.lifecycle("生成单文件 Manager ${updaterVersion}：${outExe.absolutePath}")
     }
     doLast {
         releaseCopy.parentFile.mkdirs()
         outExe.copyTo(releaseCopy, overwrite = true)
-        logger.lifecycle("Release 副本：${releaseCopy.absolutePath}")
+        outExe.copyTo(legacyReleaseCopy, overwrite = true)
+        logger.lifecycle("Manager Release：${releaseCopy.absolutePath}")
+        logger.lifecycle("旧版 update 兼容副本：${legacyReleaseCopy.absolutePath}")
     }
     commandLine(
         cscExecutable,
@@ -200,11 +204,11 @@ val jpackageExecutable: String = run {
 val jpackageInput = layout.buildDirectory.dir("jpackage-input")
 tasks.register<Exec>("packageExe") {
     group = "distribution"
-    description = "构建 dist/update/update.exe（jpackage app-image，含精简运行时）"
+    description = "构建 dist/SweetPotatoClient-Manager（jpackage app-image，含精简运行时）"
     dependsOn(tasks.jar)
     doFirst {
-        delete(layout.projectDirectory.dir("dist/update"), jpackageInput)
-        val jarFile = layout.buildDirectory.file("libs/SweetPotatoClient-Updater-${project.version}.jar").get().asFile
+        delete(layout.projectDirectory.dir("dist/SweetPotatoClient-Manager"), jpackageInput)
+        val jarFile = layout.buildDirectory.file("libs/SweetPotatoClient-Manager-${project.version}.jar").get().asFile
         val inputDir = jpackageInput.get().asFile
         inputDir.mkdirs()
         jarFile.copyTo(inputDir.resolve(jarFile.name), overwrite = true)
@@ -212,21 +216,21 @@ tasks.register<Exec>("packageExe") {
     commandLine(
         jpackageExecutable,
         "--type", "app-image",
-        "--name", "update",
+        "--name", "SweetPotatoClient-Manager",
         "--dest", layout.projectDirectory.dir("dist").asFile.absolutePath,
         "--input", jpackageInput.get().asFile.absolutePath,
-        "--main-jar", "SweetPotatoClient-Updater-${project.version}.jar",
+        "--main-jar", "SweetPotatoClient-Manager-${project.version}.jar",
         "--main-class", "top.lsfstudio.spcupdater.Main",
         "--win-console",
         "--add-modules", "java.base,java.net.http,java.logging,jdk.httpserver",
         "--vendor", "lsfdc",
-        "--description", "SweetPotatoClient Updater",
+        "--description", "SweetPotatoClient Manager",
         "--app-version", appVersion
     )
 }
 
 tasks.register("dist") {
     group = "distribution"
-    description = "构建 update.exe（单文件，输出到客户端根目录 + dist 版本化副本）"
+    description = "构建 SweetPotatoClient-Manager.exe（单文件，输出到客户端根目录 + dist 版本化副本）"
     dependsOn("buildExe")
 }

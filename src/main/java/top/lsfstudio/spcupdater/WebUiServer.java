@@ -334,7 +334,7 @@ public final class WebUiServer implements AutoCloseable {
                 }
             }
             case "updater-update" -> {
-                if (!tasks.start("updater-update", "更新 SweetPotatoClient-Updater",
+                if (!tasks.start("updater-update", "更新 SweetPotatoClient-Manager",
                         log -> runExeTask(log, "更新更新器", false, "updater-update", "-y"))) {
                     sendJson(exchange, 409, errorJson("已有任务正在执行"));
                     return;
@@ -454,10 +454,13 @@ public final class WebUiServer implements AutoCloseable {
         }
         Path exe = Launcher.selfExe();
         if (exe == null || !Files.isRegularFile(exe)) {
+            exe = client.resolve("SweetPotatoClient-Manager.exe");
+        }
+        if (!Files.isRegularFile(exe)) {
             exe = client.resolve("update.exe");
         }
         if (!Files.isRegularFile(exe)) {
-            throw new IOException("找不到 update.exe，无法执行：" + title);
+            throw new IOException("找不到 SweetPotatoClient-Manager.exe，无法执行：" + title);
         }
 
         List<String> command = new ArrayList<>();
@@ -483,7 +486,7 @@ public final class WebUiServer implements AutoCloseable {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (line.equals("##APPLY")) {
-                    log.accept("更新器替换助手已启动，WebUI 即将退出以便覆盖 update.exe。");
+                    log.accept("更新器替换助手已启动，WebUI 即将退出以便覆盖 SweetPotatoClient-Manager.exe。");
                     new Thread(() -> {
                         try {
                             Thread.sleep(100);
