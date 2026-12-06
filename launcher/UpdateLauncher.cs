@@ -206,7 +206,7 @@ internal static class UpdateLauncher
             bool ansi = EnableAnsiOnConsole();
             ProcessStartInfo startInfo = new ProcessStartInfo();
             startInfo.FileName = java;
-            startInfo.Arguments = "-jar \"" + jar + "\"" + QuoteArgs(args);
+            startInfo.Arguments = "-Xshare:off -jar \"" + jar + "\"" + QuoteArgs(args);
             startInfo.WorkingDirectory = workingDir;
             startInfo.UseShellExecute = false;
             startInfo.EnvironmentVariables["SPC_UPDATER_EXE"] = exePath;
