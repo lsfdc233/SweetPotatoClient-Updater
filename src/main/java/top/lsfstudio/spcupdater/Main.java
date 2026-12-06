@@ -99,6 +99,7 @@ public final class Main {
     /** 启动流程：艺术字 → 检查客户端文件 → 解析路径 → 清屏进入主菜单。 */
     private void startInteractive() {
         Git.startReadyMonitor();
+        Git.awaitReady(30_000L);
         Ui.clear();
         Ui.banner();
         Ui.println("  made by " + UpdaterInfo.AUTHOR);
