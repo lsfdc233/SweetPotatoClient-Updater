@@ -29,6 +29,7 @@ public final class Main {
     private boolean autoMode;
     private boolean safeMode;
     private boolean optionsBackupActive;
+    private volatile String playerName = "";
 
     private Main(Path client) {
         this.client = client;
@@ -98,6 +99,7 @@ public final class Main {
         app.explicitClient = clientArg;
         app.autoMode = autoYes;
         app.safeMode = safeMode;
+        app.loadPlayerName();
         if ("update".equals(command)) {
             app.client = app.resolveClientPath();
             if (app.client != null) {
@@ -197,6 +199,38 @@ public final class Main {
 
     public PclConfig pclConfig() {
         return pcl;
+    }
+
+    public String playerName() {
+        return playerName == null ? "" : playerName;
+    }
+
+    /** 启动时读取 SweetPotatoClient_PlayerName；缺失时保持空字符串，由页面弹窗提醒。 */
+    public void loadPlayerName() {
+        String value = System.getenv("SweetPotatoClient_PlayerName");
+        if (value == null || value.isBlank()) {
+            value = queryUserEnvironment("SweetPotatoClient_PlayerName");
+        }
+        playerName = value == null ? "" : value.trim();
+        Git.setPlayerName(playerName);
+    }
+
+    /** 页面保存玩家名：写入用户变量，并立即用于 Git 兜底身份。 */
+    public String savePlayerName(String value) throws Exception {
+        String name = value == null ? "" : value.trim();
+        if (name.isEmpty()) {
+            throw new IllegalArgumentException("玩家名不能为空");
+        }
+        if (name.length() > 32) {
+            throw new IllegalArgumentException("玩家名不能超过 32 个字符");
+        }
+        if (name.indexOf('\n') >= 0 || name.indexOf('\r') >= 0) {
+            throw new IllegalArgumentException("玩家名包含非法字符");
+        }
+        setUserEnvironment("SweetPotatoClient_PlayerName", name);
+        playerName = name;
+        Git.setPlayerName(name);
+        return name;
     }
 
     /** 启动流程：艺术字 → 检查客户端文件 → 解析路径 → 清屏进入主菜单。 */

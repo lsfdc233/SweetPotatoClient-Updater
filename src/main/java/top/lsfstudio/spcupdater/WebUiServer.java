@@ -11,6 +11,11 @@ import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,6 +33,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -40,6 +46,11 @@ public final class WebUiServer implements AutoCloseable {
     private static final Pattern ANSI = Pattern.compile("\\u001B\\[[;\\d?]*[ -/]*[@-~]");
     private static final Pattern FIELD = Pattern.compile("\"([A-Za-z0-9_]+)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
     private static final int MAX_LOG_LINES = 600;
+    private static final Pattern MOJANG_ID = Pattern.compile("\"id\"\\s*:\\s*\"([0-9a-fA-F]+)\"");
+    private static final HttpClient AVATAR_HTTP = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
 
     private final Main app;
     private final boolean openBrowser;
@@ -63,6 +74,7 @@ public final class WebUiServer implements AutoCloseable {
     private volatile long userEnvCacheAt;
     private volatile RepoState repoState = RepoState.loading();
     private final AtomicBoolean repoLoading = new AtomicBoolean();
+    private final Map<String, AvatarData> avatarCache = new ConcurrentHashMap<>();
 
     public WebUiServer(Main app, boolean openBrowser) throws IOException {
         this.app = app;
@@ -170,6 +182,10 @@ public final class WebUiServer implements AutoCloseable {
             serveResource(exchange, "/webui/boot.html", "text/html; charset=utf-8");
             return;
         }
+        if (path.equals("/steve.webp")) {
+            serveResource(exchange, "/webui/steve.webp", "image/webp");
+            return;
+        }
         if (path.equals("/favicon.ico")) {
             exchange.sendResponseHeaders(204, -1);
             exchange.close();
@@ -230,6 +246,14 @@ public final class WebUiServer implements AutoCloseable {
                 handleUpdateCheck(exchange);
                 return;
             }
+            if ("/api/player-name".equals(path) && "POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                handlePlayerName(exchange);
+                return;
+            }
+            if ("/api/player-avatar".equals(path) && "GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                handlePlayerAvatar(exchange);
+                return;
+            }
             if ("/api/refresh".equals(path) && "POST".equalsIgnoreCase(exchange.getRequestMethod())) {
                 cloud.refreshAsync();
                 sendJson(exchange, 200, "{\"ok\":true}");
@@ -240,6 +264,97 @@ public final class WebUiServer implements AutoCloseable {
             lastError.set(e.toString());
             sendJson(exchange, 500, errorJson("服务异常：" + safeMessage(e)));
         }
+    }
+
+    /** 保存 SweetPotatoClient_PlayerName 用户变量。 */
+    private void handlePlayerName(HttpExchange exchange) throws IOException {
+        String body = readBody(exchange, 4 * 1024);
+        String name = field(body, "name");
+        try {
+            String saved = app.savePlayerName(name);
+            sendJson(exchange, 200, "{\"ok\":true,\"name\":" + quote(saved) + "}");
+        } catch (Exception e) {
+            sendJson(exchange, 400, errorJson(safeMessage(e)));
+        }
+    }
+
+    /** Mozilla UUID -> Crafatar 高清头像；失败由前端回退 Steve。 */
+    private void handlePlayerAvatar(HttpExchange exchange) throws IOException {
+        String query = exchange.getRequestURI().getRawQuery();
+        String name = "";
+        if (query != null) {
+            for (String part : query.split("&")) {
+                int eq = part.indexOf('=');
+                if (eq > 0 && "name".equals(part.substring(0, eq))) {
+                    name = URLDecoder.decode(part.substring(eq + 1), StandardCharsets.UTF_8);
+                    break;
+                }
+            }
+        }
+        name = name.trim();
+        if (name.isEmpty() || name.length() > 32) {
+            exchange.sendResponseHeaders(404, -1);
+            exchange.close();
+            return;
+        }
+        AvatarData avatar = avatarCache.get(name.toLowerCase(Locale.ROOT));
+        if (avatar == null) {
+            avatar = fetchAvatar(name);
+            if (avatar != null) {
+                avatarCache.put(name.toLowerCase(Locale.ROOT), avatar);
+            }
+        }
+        if (avatar == null) {
+            exchange.sendResponseHeaders(404, -1);
+            exchange.close();
+            return;
+        }
+        exchange.getResponseHeaders().set("Content-Type", avatar.type());
+        exchange.getResponseHeaders().set("Cache-Control", "public, max-age=3600");
+        exchange.sendResponseHeaders(200, avatar.bytes().length);
+        try (OutputStream output = exchange.getResponseBody()) {
+            output.write(avatar.bytes());
+        }
+    }
+
+    private AvatarData fetchAvatar(String name) {
+        try {
+            String encodedName = URLEncoder.encode(name, StandardCharsets.UTF_8);
+            HttpRequest profileRequest = HttpRequest.newBuilder(
+                            URI.create("https://api.mojang.com/users/profiles/minecraft/" + encodedName))
+                    .timeout(Duration.ofSeconds(8))
+                    .header("User-Agent", "SweetPotatoClient-Manager/" + UpdaterInfo.VERSION)
+                    .GET()
+                    .build();
+            HttpResponse<String> profileResponse = AVATAR_HTTP.send(
+                    profileRequest, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (profileResponse.statusCode() != 200) {
+                return null;
+            }
+            Matcher matcher = MOJANG_ID.matcher(profileResponse.body());
+            if (!matcher.find()) {
+                return null;
+            }
+            String uuid = matcher.group(1);
+            HttpRequest imageRequest = HttpRequest.newBuilder(URI.create(
+                            "https://crafatar.com/avatars/" + uuid + "?size=128&overlay"))
+                    .timeout(Duration.ofSeconds(8))
+                    .header("User-Agent", "SweetPotatoClient-Manager/" + UpdaterInfo.VERSION)
+                    .GET()
+                    .build();
+            HttpResponse<byte[]> imageResponse = AVATAR_HTTP.send(
+                    imageRequest, HttpResponse.BodyHandlers.ofByteArray());
+            if (imageResponse.statusCode() != 200 || imageResponse.body().length == 0) {
+                return null;
+            }
+            String type = imageResponse.headers().firstValue("Content-Type").orElse("image/png");
+            return new AvatarData(imageResponse.body(), type);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private record AvatarData(byte[] bytes, String type) {
     }
 
     /** 只检查、不修改工作区；返回版本、提交日志或 Release 说明。 */
@@ -542,6 +657,8 @@ public final class WebUiServer implements AutoCloseable {
         field(json, "suggestedInstallPath", suggestedInstallPath(userEnv.get("SweetPotatoClient_PATH")));
         field(json, "lastError", lastError.get());
         field(json, "server", "http://127.0.0.1:" + port);
+        field(json, "playerName", app.playerName());
+        field(json, "playerNameMissing", app.playerName().isBlank());
 
         RepoState repo = repoState;
         field(json, "repoReady", repo.ready());

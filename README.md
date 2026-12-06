@@ -37,6 +37,17 @@ WebUI 默认在 `127.0.0.1` 的随机端口启动，仅本机可访问，并在�
 发生 JDK/Manager 热重启时，下一次启动 Manager 会继续恢复未完成的备份。
 如果客户端原本没有 `options.txt`，则不创建备份，也不会额外生成该文件。
 
+## 玩家信息
+
+启动时读取用户变量 `SweetPotatoClient_PlayerName`：
+
+- 首页欢迎语：`欢迎！玩家名`
+- boot / index 显示玩家信息卡：头像 + 玩家名
+- 头像优先通过 Mojang API 获取 UUID，再加载高清头像；失败时使用内置 Steve 头像
+- 变量不存在时，boot.html / index.html 加载完成后弹窗提醒并可直接保存
+- Manager 没有 Git 用户身份时，内置身份名字使用该玩家名，邮箱保持
+  `no-reply@lsfstudio.top`
+
 ## 安装与路径优先级
 
 更新器按以下顺序解析工具（变量可用时优先使用变量）：

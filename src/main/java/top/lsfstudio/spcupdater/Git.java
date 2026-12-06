@@ -398,19 +398,32 @@ public final class Git {
 
     private static volatile String identityNameOverride;
     private static volatile String identityEmailOverride;
+    private static volatile String playerName = "";
+
+    /** 玩家名来自 SweetPotatoClient_PlayerName，用于内置 Git 身份。 */
+    public static void setPlayerName(String name) {
+        playerName = name == null ? "" : name.trim();
+        if (identityNameOverride != null) {
+            identityNameOverride = fallbackIdentityName();
+        }
+    }
+
+    private static String fallbackIdentityName() {
+        return playerName == null || playerName.isBlank() ? "Player" : playerName;
+    }
 
     /**
-     * 用户没有配置 git 身份时，用内置身份兜底（Player / no-reply@lsfstudio.top），
+     * 用户没有配置 git 身份时，用内置身份兜底（玩家名 / no-reply@lsfstudio.top），
      * 避免 git pull 需要合并时报 "Committer identity unknown"。
      */
     public static void ensureIdentity(Path dir) {
         try {
             String name = run(dir, "config", "--get", "user.name").first();
             String email = run(dir, "config", "--get", "user.email").first();
-            identityNameOverride = name.isBlank() ? "Player" : null;
+            identityNameOverride = name.isBlank() ? fallbackIdentityName() : null;
             identityEmailOverride = email.isBlank() ? "no-reply@lsfstudio.top" : null;
         } catch (Exception e) {
-            identityNameOverride = "Player";
+            identityNameOverride = fallbackIdentityName();
             identityEmailOverride = "no-reply@lsfstudio.top";
         }
     }

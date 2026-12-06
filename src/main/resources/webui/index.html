@@ -135,6 +135,21 @@ a{color:inherit;text-decoration:none}
 .hero-version .ver{font-size:22px;font-weight:800;letter-spacing:-.5px}
 .hero-version .sub{font-size:11px;color:#93c5fd;margin-top:5px}
 .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
+.player-card{display:flex;align-items:center;gap:15px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:15px 18px;margin-top:16px;min-width:0}
+.player-avatar{width:64px;height:64px;border-radius:16px;object-fit:cover;background:#e2e8f0;border:1px solid #e2e8f0;flex:0 0 auto}
+.player-meta{min-width:0;flex:1}
+.player-welcome{font-size:16px;font-weight:800;letter-spacing:-.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player-sub{font-size:11.5px;color:var(--muted);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player-card .btn{flex:0 0 auto}
+.player-mask{position:fixed;inset:0;background:rgba(15,23,42,.5);display:none;align-items:center;justify-content:center;z-index:150;padding:20px;backdrop-filter:blur(4px)}
+.player-mask.show{display:flex}
+.player-dialog{width:min(440px,100%);background:#fff;border-radius:17px;box-shadow:0 30px 90px rgba(15,23,42,.3);overflow:hidden}
+.player-dialog-head{padding:20px 21px 0;font-size:17px;font-weight:800}
+.player-dialog-body{padding:10px 21px 0;color:#475569;font-size:12.5px;line-height:1.8}
+.player-dialog-body input{width:100%;height:42px;border:1px solid #dbe3ef;border-radius:10px;padding:0 12px;outline:none;background:#fbfdff;margin-top:12px;font-family:"Cascadia Mono",Consolas,"Microsoft YaHei UI",monospace}
+.player-dialog-body input:focus{border-color:#93c5fd;box-shadow:0 0 0 3px #eff6ff}
+.player-error{display:none;color:#b91c1c;font-size:11.5px;margin-top:8px}
+.player-dialog-foot{display:flex;justify-content:flex-end;gap:9px;padding:16px 21px 19px}
 .metric{
   background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
   padding:16px 17px;box-shadow:var(--shadow);min-width:0;
@@ -311,7 +326,7 @@ a{color:inherit;text-decoration:none}
         <div class="hero-top">
           <div>
             <div class="kicker">SweetPotatoClient · Launcher</div>
-            <h1>一个页面，管理客户端与更新器。</h1>
+            <h1 id="heroTitle">一个页面，管理客户端与更新器。</h1>
             <p>检查 Git 状态、同步客户端、切换配置锁、维护安装路径；所有操作都在本机浏览器内完成。</p>
             <div class="hero-actions">
               <button class="btn primary" type="button" data-action="client-update">更新客户端</button>
@@ -324,6 +339,15 @@ a{color:inherit;text-decoration:none}
             <div class="sub">CURRENT MANAGER</div>
           </div>
         </div>
+      </section>
+
+      <section class="player-card" id="playerCard">
+        <img class="player-avatar" id="playerAvatar" src="/steve.webp" alt="玩家头像">
+        <div class="player-meta">
+          <div class="player-welcome" id="playerWelcome">欢迎！玩家</div>
+          <div class="player-sub" id="playerDisplayName">正在读取 SweetPotatoClient_PlayerName...</div>
+        </div>
+        <button class="btn sm" id="playerEditBtn" type="button">设置玩家名</button>
       </section>
 
       <div class="metrics">
@@ -521,6 +545,22 @@ a{color:inherit;text-decoration:none}
   </div>
 </div>
 
+<div class="player-mask" id="playerMask">
+  <div class="player-dialog">
+    <div class="player-dialog-head" id="playerDialogTitle">设置玩家名</div>
+    <div class="player-dialog-body">
+      <div>玩家名用于首页欢迎语、玩家头像和 Manager 的内置 Git 身份。</div>
+      <div>将写入用户变量 <span class="mono">SweetPotatoClient_PlayerName</span>。</div>
+      <input id="playerNameInput" type="text" maxlength="32" placeholder="输入 Minecraft 玩家名，例如 Notch" spellcheck="false" autocomplete="off">
+      <div class="player-error" id="playerError"></div>
+    </div>
+    <div class="player-dialog-foot">
+      <button class="btn" id="playerLaterBtn" type="button">稍后</button>
+      <button class="btn primary" id="playerSaveBtn" type="button">保存</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -528,7 +568,7 @@ a{color:inherit;text-decoration:none}
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const state = { data: null, busy: false, modal: null, lastLog: "", wizard: null };
+  const state = { data: null, busy: false, modal: null, lastLog: "", wizard: null, playerPrompted: false };
   let refreshTimer = 0;
 
   function escapeHtml(value) {
@@ -575,6 +615,84 @@ a{color:inherit;text-decoration:none}
     node.className = "tag" + (tone ? " " + tone : "");
   }
 
+  async function loadAvatar(name, img) {
+    const target = img || $("playerAvatar");
+    const current = String(name || "").trim();
+    if (target.dataset.avatarFor === current && target.src) {
+      return;
+    }
+    target.dataset.avatarFor = current;
+    target.dataset.playerName = current;
+    target.onerror = () => {
+      target.onerror = null;
+      target.src = "/steve.webp";
+    };
+    target.src = "/steve.webp";
+    if (!current) return;
+    const candidate = "/api/player-avatar?name=" + encodeURIComponent(current);
+    const probe = new Image();
+    probe.onload = () => {
+      if (target.dataset.playerName === current) target.src = candidate;
+    };
+    probe.src = candidate;
+  }
+
+  function updatePlayer(data) {
+    const name = String(data.playerName || "").trim();
+    const welcome = name ? "欢迎！" + name : "欢迎！玩家";
+    setText("playerWelcome", welcome);
+    setText("playerDisplayName", name || "未设置玩家名（SweetPotatoClient_PlayerName）");
+    setText("heroTitle", name ? welcome : "一个页面，管理客户端与更新器。");
+    loadAvatar(name, $("playerAvatar"));
+    if (data.playerNameMissing && !state.playerPrompted) {
+      state.playerPrompted = true;
+      setTimeout(() => openPlayerDialog(true), 350);
+    }
+  }
+
+  function openPlayerDialog(required) {
+    const name = state.data && state.data.playerName ? state.data.playerName : "";
+    $("playerDialogTitle").textContent = required ? "未检测到玩家名" : "设置玩家名";
+    $("playerNameInput").value = name;
+    $("playerError").style.display = "none";
+    $("playerError").textContent = "";
+    $("playerLaterBtn").classList.toggle("hidden", false);
+    $("playerMask").classList.add("show");
+    setTimeout(() => $("playerNameInput").focus(), 30);
+  }
+
+  function closePlayerDialog() {
+    $("playerMask").classList.remove("show");
+  }
+
+  async function savePlayerName() {
+    const input = $("playerNameInput");
+    const name = input.value.trim();
+    const error = $("playerError");
+    if (!name) {
+      error.textContent = "玩家名不能为空。";
+      error.style.display = "block";
+      return;
+    }
+    try {
+      const result = await api("/api/player-name", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name })
+      });
+      if (state.data) {
+        state.data.playerName = result.name || name;
+        state.data.playerNameMissing = false;
+      }
+      updatePlayer(state.data || { playerName: result.name || name, playerNameMissing: false });
+      closePlayerDialog();
+      toast("玩家名已保存");
+    } catch (e) {
+      error.textContent = e.message;
+      error.style.display = "block";
+    }
+  }
+
   function render(data) {
     state.data = data;
     const repo = data.repo;
@@ -606,6 +724,7 @@ a{color:inherit;text-decoration:none}
     setText("metricGitSub", repoReady ? ((data.branch || "-") + " · " + (data.head || "-")) : "正在读取仓库状态");
     setText("metricClient", repoReady ? (behind > 0 ? "需要更新" : (repo ? "已就绪" : "不可用")) : "读取中...");
     setText("metricClientSub", data.client || "-");
+    updatePlayer(data);
 
     setTag("cloudTag", data.updaterNewer ? "有新版本 " + data.cloudLatest : (data.cloudLatest ? "已是最新" : (data.cloudLoading ? "查询中" : "查询失败")), data.updaterNewer ? "amber" : "green");
     setTag("configTag", data.configExists ? (data.configReadOnly ? "已锁定" : "已解锁") : "未生成", data.configExists ? (data.configReadOnly ? "green" : "amber") : "");
@@ -1022,6 +1141,7 @@ a{color:inherit;text-decoration:none}
     if (event.key === "Escape") {
       closeWizard();
       closeModal();
+      closePlayerDialog();
     }
     if (event.key === "Enter" && $("modalMask").classList.contains("show") && state.modal && state.modal.path) {
       $("modalOk").click();
@@ -1031,6 +1151,19 @@ a{color:inherit;text-decoration:none}
   $("refreshBtn").addEventListener("click", async () => {
     await refresh();
     toast("状态已刷新");
+  });
+
+  $("playerEditBtn").addEventListener("click", () => openPlayerDialog(false));
+  $("playerSaveBtn").addEventListener("click", savePlayerName);
+  $("playerLaterBtn").addEventListener("click", closePlayerDialog);
+  $("playerMask").addEventListener("click", event => {
+    if (event.target === $("playerMask")) closePlayerDialog();
+  });
+  $("playerNameInput").addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      savePlayerName();
+    }
   });
 
   $("openFolderBtn").addEventListener("click", async () => {
