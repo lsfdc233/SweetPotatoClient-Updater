@@ -437,12 +437,41 @@ internal static class UpdateLauncher
         }
     }
 
+    /// <summary>先读当前进程，再读 HKCU\Environment；setx 后不重启也能生效。</summary>
+    private static string ReadUserEnvironment(string name)
+    {
+        try
+        {
+            string current = Environment.GetEnvironmentVariable(name);
+            if (!string.IsNullOrWhiteSpace(current))
+            {
+                return current;
+            }
+            using (RegistryKey key = Registry.CurrentUser.OpenSubKey("Environment"))
+            {
+                if (key != null)
+                {
+                    object value = key.GetValue(name);
+                    if (value != null)
+                    {
+                        return value.ToString();
+                    }
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // 忽略注册表读取失败
+        }
+        return null;
+    }
+
     /// <summary>用户变量 SweetPotatoClient_Git_PATH，兼容 git 根目录或 git.exe。</summary>
     private static string FindEnvGit()
     {
         try
         {
-            string configured = Environment.GetEnvironmentVariable("SweetPotatoClient_Git_PATH");
+            string configured = ReadUserEnvironment("SweetPotatoClient_Git_PATH");
             if (!string.IsNullOrWhiteSpace(configured))
             {
                 string path = configured.Trim().Trim('"');
@@ -453,7 +482,7 @@ internal static class UpdateLauncher
                 }
             }
 
-            string client = Environment.GetEnvironmentVariable("SweetPotatoClient_PATH");
+            string client = ReadUserEnvironment("SweetPotatoClient_PATH");
             if (!string.IsNullOrWhiteSpace(client))
             {
                 string found = ProbeGit(Path.Combine(client.Trim().Trim('"'), "git"));
@@ -561,7 +590,7 @@ internal static class UpdateLauncher
     {
         try
         {
-            string configured = Environment.GetEnvironmentVariable("SweetPotatoClient_Java_PATH");
+            string configured = ReadUserEnvironment("SweetPotatoClient_Java_PATH");
             if (!string.IsNullOrWhiteSpace(configured))
             {
                 string path = configured.Trim().Trim('"');
@@ -578,7 +607,7 @@ internal static class UpdateLauncher
                 }
             }
 
-            string client = Environment.GetEnvironmentVariable("SweetPotatoClient_PATH");
+            string client = ReadUserEnvironment("SweetPotatoClient_PATH");
             if (!string.IsNullOrWhiteSpace(client))
             {
                 return FindClientJava(client.Trim().Trim('"'));

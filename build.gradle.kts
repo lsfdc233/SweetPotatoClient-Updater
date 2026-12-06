@@ -77,7 +77,7 @@ tasks.register<Exec>("embeddedRuntime") {
     }
     commandLine(
         jlinkExecutable,
-        "--add-modules", "java.base,java.net.http,java.logging,jdk.crypto.ec,jdk.charsets",
+        "--add-modules", "java.base,java.net.http,java.logging,jdk.crypto.ec,jdk.charsets,jdk.httpserver",
         "--strip-debug", "--no-header-files", "--no-man-pages", "--compress=zip-6",
         "--output", out.absolutePath
     )
@@ -218,7 +218,7 @@ tasks.register<Exec>("packageExe") {
         "--main-jar", "SweetPotatoClient-Updater-${project.version}.jar",
         "--main-class", "top.lsfstudio.spcupdater.Main",
         "--win-console",
-        "--add-modules", "java.base,java.net.http,java.logging",
+        "--add-modules", "java.base,java.net.http,java.logging,jdk.httpserver",
         "--vendor", "lsfdc",
         "--description", "SweetPotatoClient Updater",
         "--app-version", appVersion

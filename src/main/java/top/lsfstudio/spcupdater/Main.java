@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 /** SweetPotatoClient 更新器（控制台 TUI）。 */
 public final class Main {
@@ -16,8 +17,8 @@ public final class Main {
     private static final int MAX_CHANGES_SHOWN = 15;
     private static final int MAX_RELEASE_BODY_LINES = 12;
 
-    private Path client;
-    private PclConfig pcl;
+    private volatile Path client;
+    private volatile PclConfig pcl;
     private Path explicitClient;
     private final CountDownLatch cloudReady = new CountDownLatch(1);
     private final CountDownLatch fetchReady = new CountDownLatch(1);
@@ -26,6 +27,7 @@ public final class Main {
     private volatile ReleaseClient.Release latestRelease;
     private volatile String latestReleaseError = "";
     private boolean autoMode;
+    private boolean safeMode;
 
     private Main(Path client) {
         this.client = client;
@@ -58,11 +60,18 @@ public final class Main {
         boolean wantColor = true;
         boolean forceColor = false;
         boolean autoYes = false;
+        boolean consoleMode = false;
+        boolean openBrowser = true;
+        boolean safeMode = false;
         String command = "";
         Path clientArg = null;
         for (String arg : args) {
             switch (arg) {
                 case "--no-color" -> wantColor = false;
+                case "--safe" -> safeMode = true;
+                case "--console" -> consoleMode = true;
+                case "--no-browser" -> openBrowser = false;
+                case "updater-update" -> command = "updater-update";
                 case "--color" -> forceColor = true;
                 case "--version", "-v" -> {
                     System.out.println(UpdaterInfo.VERSION);
@@ -87,13 +96,47 @@ public final class Main {
         Main app = new Main(null);
         app.explicitClient = clientArg;
         app.autoMode = autoYes;
+        app.safeMode = safeMode;
         if ("update".equals(command)) {
             app.client = app.resolveClientPath();
             app.pcl = new PclConfig(app.client);
             app.runCliUpdate();
-        } else {
+        } else if ("updater-update".equals(command)) {
+            app.client = app.resolveClientPath();
+            app.pcl = new PclConfig(app.client);
+            app.updateUpdater();
+        } else if (consoleMode) {
             app.startInteractive();
+        } else {
+            app.startWebUi(openBrowser);
         }
+    }
+
+    private void startWebUi(boolean openBrowser) {
+        Git.startReadyMonitor();
+        Git.awaitReady(30_000L);
+        Ui.clear();
+        Ui.banner();
+        Ui.println("  made by " + UpdaterInfo.AUTHOR);
+        Ui.println();
+        Ui.println("  正在检查客户端文件......");
+        client = resolveClientPath();
+        pcl = new PclConfig(client);
+        removeStaleOldExe();
+        try (WebUiServer server = new WebUiServer(this, openBrowser)) {
+            server.startAndWait();
+        } catch (Exception e) {
+            Ui.println(Ui.red("  WebUI 启动失败：" + e.getMessage()));
+            Ui.pause("按 Enter 退出...");
+        }
+    }
+
+    public Path clientPath() {
+        return client;
+    }
+
+    public PclConfig pclConfig() {
+        return pcl;
     }
 
     /** 启动流程：艺术字 → 检查客户端文件 → 解析路径 → 清屏进入主菜单。 */
@@ -125,13 +168,20 @@ public final class Main {
         }
         if (explicitClient != null) {
             Path explicit = explicitClient.toAbsolutePath().normalize();
-            if (isUsableClient(explicit) || isClientDir(explicit)) {
+            if (isUsableClient(explicit)) {
+                writeClientEnvironment(explicit);
+                return explicit;
+            }
+            if (isClientDir(explicit)) {
                 return explicit;
             }
             Ui.println(Ui.red("  --client 指定的目录不是客户端：" + explicit));
         }
         Path envClient = null;
         String envPath = System.getenv("SweetPotatoClient_PATH");
+        if (envPath == null || envPath.isBlank()) {
+            envPath = queryUserEnvironment("SweetPotatoClient_PATH");
+        }
         if (envPath != null && !envPath.isBlank()) {
             Path fromEnv = Path.of(envPath).toAbsolutePath().normalize();
             if (Files.isDirectory(fromEnv) && isUsableClient(fromEnv)) {
@@ -252,7 +302,7 @@ public final class Main {
         return true;
     }
     /** 严格校验：是 git 仓库、根目录一致、origin 指向 SweetPotatoClient（不是 Updater）。 */
-    private static boolean isUsableClient(Path dir) {
+    public static boolean isUsableClient(Path dir) {
         try {
             if (!Files.isDirectory(dir) || !Files.isDirectory(dir.resolve(".git"))) {
                 return false;
@@ -301,7 +351,20 @@ public final class Main {
     }
 
     private void writeClientEnvironment(Path dir) {
+        writeClientEnvironment(dir, Ui::println);
+    }
+
+    /** 写入三套用户环境变量；失败时抛异常且不清理自释放工具。 */
+    public boolean writeClientEnvironment(Path dir, Consumer<String> log) {
         try {
+            if (userEnvironmentMatches(dir)) {
+                Path existingGit = findClientGit(dir);
+                if (existingGit != null) {
+                    Git.setExecutable(existingGit.toString());
+                }
+                log.accept("环境变量已是目标值，跳过写入。");
+                return true;
+            }
             setUserEnvironment("SweetPotatoClient_PATH", dir.toString());
             setUserEnvironment(
                     "SweetPotatoClient_Git_PATH",
@@ -318,10 +381,51 @@ public final class Main {
             }
 
             cleanupSelfRelease(dir, git);
-            Ui.println("  已更新环境变量：SweetPotatoClient_PATH / _Git_PATH / _Java_PATH");
+            log.accept("已更新环境变量：SweetPotatoClient_PATH / _Git_PATH / _Java_PATH");
+            return true;
         } catch (Exception e) {
-            Ui.println(Ui.yellow("  写入环境变量失败：" + e.getMessage()));
+            log.accept("写入环境变量失败：" + e.getMessage());
+            return false;
         }
+    }
+    private static boolean userEnvironmentMatches(Path dir) {
+        String expectedClient = dir.toString();
+        String expectedGit = dir.resolve("git").toString();
+        String expectedJava = dir.resolve("jdk-25.0.5.0.3").toString();
+        return samePath(queryUserEnvironment("SweetPotatoClient_PATH"), expectedClient)
+                && samePath(queryUserEnvironment("SweetPotatoClient_Git_PATH"), expectedGit)
+                && samePath(queryUserEnvironment("SweetPotatoClient_Java_PATH"), expectedJava);
+    }
+
+    private static boolean samePath(String left, String right) {
+        return left != null && right != null && left.trim().equalsIgnoreCase(right.trim());
+    }
+
+    private static String queryUserEnvironment(String name) {
+        try {
+            Process process = new ProcessBuilder(
+                    "reg", "query", "HKCU\\Environment", "/v", name)
+                    .redirectErrorStream(true)
+                    .start();
+            byte[] bytes;
+            try (var input = process.getInputStream()) {
+                bytes = input.readAllBytes();
+            }
+            process.waitFor(3, java.util.concurrent.TimeUnit.SECONDS);
+            String text = new String(bytes, java.nio.charset.Charset.defaultCharset());
+            for (String line : text.split("\\R")) {
+                int marker = line.indexOf("REG_SZ");
+                if (marker >= 0) {
+                    String value = line.substring(marker + "REG_SZ".length()).trim();
+                    if (!value.isEmpty()) {
+                        return value;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // 查询失败时退回 setx
+        }
+        return null;
     }
 
     private static void setUserEnvironment(String name, String value) throws Exception {
@@ -427,15 +531,27 @@ public final class Main {
         }
     }
 
-    /** 输入 install：选择 versions 目录 → clone 到 <目录>/SweetPotatoClient → 写三套变量 → 清理自释放。 */
+    /** 控制台 install：选择 versions 目录后交给公共安装逻辑。 */
     private Path installClient() {
         String chosen = pickFolder("选择客户端安装位置（例如 D:\\minecraft\\.minecraft\\versions）");
         if (chosen == null || chosen.isBlank()) {
             Ui.println("  已取消安装。");
             return null;
         }
+        return installClientAt(chosen, Ui::println);
+    }
 
-        Path selected = Path.of(chosen.trim()).toAbsolutePath().normalize();
+    /**
+     * 安装/复用客户端：选择目录下创建 SweetPotatoClient，
+     * 写入三套环境变量并清理自释放工具。WebUI 也调用此方法。
+     */
+    public Path installClientAt(String selectedPath, Consumer<String> log) {
+        if (selectedPath == null || selectedPath.isBlank()) {
+            log.accept("安装路径为空。");
+            return null;
+        }
+
+        Path selected = Path.of(selectedPath.trim()).toAbsolutePath().normalize();
         Path dir = selected;
 
         if (dir.getFileName() == null
@@ -444,56 +560,85 @@ public final class Main {
         }
 
         if (Files.isDirectory(dir) && isUsableClient(dir)) {
-            Ui.println("  检测到已有客户端，更新环境变量：" + Ui.gray(dir.toString()));
-            writeClientEnvironment(dir);
+            log.accept("检测到已有客户端，更新环境变量：" + dir);
+            writeClientEnvironment(dir, log);
+            client = dir;
+            pcl = new PclConfig(dir);
             return dir;
         }
 
         try {
-            if (Files.exists(dir)
-                    && Files.isDirectory(dir)
-                    && Files.list(dir).findAny().isPresent()) {
-                Ui.println(Ui.red("  目标目录已存在且不是有效的 SweetPotatoClient Git 客户端："
-                        + dir));
-                return null;
+            if (Files.exists(dir) && Files.isDirectory(dir)) {
+                try (var stream = Files.list(dir)) {
+                    if (stream.findAny().isPresent()) {
+                        log.accept("目标目录已存在且不是有效的 SweetPotatoClient Git 客户端：" + dir);
+                        return null;
+                    }
+                }
             }
         } catch (Exception ignored) {
             // 交给 git clone 报错
         }
 
         if (!Git.ready()) {
-            Ui.println("  等待 Git 就绪......");
+            log.accept("等待 Git 就绪......");
             if (!Git.awaitReady(180_000L)) {
-                Ui.println(Ui.red("  Git 未就绪，无法克隆客户端。"));
+                log.accept("Git 未就绪，无法克隆客户端。");
                 return null;
             }
         }
 
-        Ui.println("  正在克隆客户端到：" + Ui.gray(dir.toString()));
+        log.accept("正在克隆客户端到：" + dir);
         try {
             Process process = new ProcessBuilder(Git.executable(), "clone",
                     "https://git.lsfstudio.top:21619/LiSFeDCo/SweetPotatoClient.git",
                     dir.toString())
-                    .inheritIO()
+                    .redirectErrorStream(true)
                     .start();
+            try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    process.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    log.accept(line);
+                }
+            }
             if (process.waitFor() != 0) {
-                Ui.println(Ui.red("  克隆失败，请检查网络后重试。"));
+                log.accept("克隆失败，请检查网络后重试。");
                 return null;
             }
         } catch (Exception e) {
-            Ui.println(Ui.red("  克隆失败：" + e.getMessage()));
+            log.accept("克隆失败：" + e.getMessage());
             return null;
         }
 
         if (!isUsableClient(dir)) {
-            Ui.println(Ui.red("  克隆完成但未检测到 SweetPotatoClient Git 客户端：" + dir));
+            log.accept("克隆完成但未检测到 SweetPotatoClient Git 客户端：" + dir);
             return null;
         }
 
-        writeClientEnvironment(dir);
+        writeClientEnvironment(dir, log);
+        client = dir;
+        pcl = new PclConfig(dir);
         return dir;
     }
 
+    /** WebUI 切换到已有客户端，并同步环境变量。 */
+    public boolean selectClientAt(String selectedPath, Consumer<String> log) {
+        if (selectedPath == null || selectedPath.isBlank()) {
+            log.accept("路径为空。");
+            return false;
+        }
+        Path dir = Path.of(selectedPath.trim()).toAbsolutePath().normalize();
+        if (!isUsableClient(dir)) {
+            log.accept("不是有效的 SweetPotatoClient Git 客户端：" + dir);
+            return false;
+        }
+        client = dir;
+        pcl = new PclConfig(dir);
+        writeClientEnvironment(dir, log);
+        log.accept("已切换客户端：" + dir);
+        return true;
+    }
     private static String pickFolder(String title) {
         String preset = System.getenv("SPC_PICK_DIR");
         if (preset != null && !preset.isBlank()) {
@@ -544,11 +689,16 @@ public final class Main {
         System.out.println();
         System.out.println("用法：update.exe [选项]");
         System.out.println();
+        System.out.println("  启动器默认打开本机 WebUI（随机端口，自动调用浏览器）。");
+        System.out.println();
         System.out.println("  --client=<目录>   指定 SweetPotatoClient 根目录（默认自动查找）");
+        System.out.println("  --console         改用旧的控制台 TUI");
+        System.out.println("  --no-browser      WebUI 启动后不自动打开浏览器");
         System.out.println("  --color           强制彩色输出（默认自动检测）");
         System.out.println("  --no-color        关闭颜色（也可设置 NO_COLOR 环境变量）");
         System.out.println("  --version         显示更新器版本");
         System.out.println("  update [-y]       直接执行客户端更新（-y 自动确认，无交互）");
+        System.out.println("  updater-update    直接更新更新器本身");
         System.out.println("  --help            显示帮助");
     }
 
@@ -971,7 +1121,7 @@ public final class Main {
             List<String> retry = Git.conflicts(pull.lines());
             if (retry.isEmpty()) {
                 showOutput(pull, "无法自动判断冲突文件：");
-                if (autoMode || Ui.confirm("是否强制同步到上游？会丢弃本地未提交的改动 (y/n)")) {
+                if (!safeMode && (autoMode || Ui.confirm("是否强制同步到上游？会丢弃本地未提交的改动 (y/n)"))) {
                     if (forceSyncToUpstream(upstream)) {
                         returnHome();
                         return false;
@@ -990,7 +1140,10 @@ public final class Main {
         if (!pull.ok()) {
             showOutput(pull, "更新失败：");
             boolean doForce;
-            if (autoMode) {
+            if (safeMode) {
+                Ui.println("  WebUI 安全模式：不自动强制同步，请检查日志后手动处理。");
+                doForce = false;
+            } else if (autoMode) {
                 Ui.println("  自动模式：强制同步到上游。");
                 doForce = true;
             } else {

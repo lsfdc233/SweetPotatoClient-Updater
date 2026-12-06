@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SweetPotatoClient Updater</title>
+<style>
+:root{
+  --bg:#f4f7fb;
+  --panel:#ffffff;
+  --ink:#0f172a;
+  --muted:#64748b;
+  --line:#e6ebf3;
+  --sidebar:#0f172a;
+  --sidebar-soft:#1e293b;
+  --blue:#2563eb;
+  --blue-soft:#eff6ff;
+  --green:#16a34a;
+  --green-soft:#ecfdf3;
+  --amber:#d97706;
+  --amber-soft:#fffbeb;
+  --red:#dc2626;
+  --red-soft:#fef2f2;
+  --shadow:0 12px 34px rgba(15,23,42,.07);
+  --radius:16px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background:
+    radial-gradient(1200px 500px at 75% -10%,#e8f0ff 0,transparent 60%),
+    var(--bg);
+  color:var(--ink);
+  font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  font-size:14px;
+  -webkit-font-smoothing:antialiased;
+}
+button,input{font:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+.app{display:flex;min-height:100vh}
+.sidebar{
+  width:230px;
+  flex:0 0 230px;
+  background:linear-gradient(180deg,#0f172a 0%,#111c33 100%);
+  color:#dbe4f0;
+  padding:22px 14px;
+  display:flex;
+  flex-direction:column;
+  gap:20px;
+  position:sticky;
+  top:0;
+  height:100vh;
+}
+.brand{display:flex;align-items:center;gap:11px;padding:4px 8px 18px;border-bottom:1px solid rgba(255,255,255,.08)}
+.brand-mark{
+  width:38px;height:38px;border-radius:12px;
+  display:grid;place-items:center;
+  background:linear-gradient(135deg,#60a5fa,#2563eb);
+  color:white;font-weight:800;letter-spacing:-1px;
+  box-shadow:0 8px 20px rgba(37,99,235,.35);
+}
+.brand-name{font-size:15px;font-weight:700;letter-spacing:.2px}
+.brand-sub{font-size:11px;color:#8fa3bd;margin-top:3px}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav-title{font-size:10px;letter-spacing:1.4px;color:#61748f;text-transform:uppercase;padding:6px 10px}
+.nav a{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 11px;border-radius:10px;
+  color:#a9b8cc;font-size:13px;transition:.16s;
+}
+.nav a:hover{background:rgba(255,255,255,.06);color:#eaf1fb}
+.nav a.active{background:rgba(96,165,250,.14);color:#dbeafe;box-shadow:inset 3px 0 0 #60a5fa}
+.nav-dot{width:7px;height:7px;border-radius:99px;background:#64748b}
+.nav a.active .nav-dot{background:#60a5fa;box-shadow:0 0 0 4px rgba(96,165,250,.12)}
+.sidebar-foot{margin-top:auto;padding:12px 10px;border-top:1px solid rgba(255,255,255,.08);font-size:11px;color:#7285a0;line-height:1.7}
+.sidebar-foot b{color:#a9b8cc;font-weight:600}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{
+  height:72px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 30px;border-bottom:1px solid var(--line);
+  background:rgba(255,255,255,.72);backdrop-filter:blur(14px);
+  position:sticky;top:0;z-index:20;
+}
+.crumb{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}
+.crumb b{color:var(--ink);font-size:14px}
+.top-actions{display:flex;align-items:center;gap:10px}
+.pill{
+  display:inline-flex;align-items:center;gap:7px;
+  height:30px;padding:0 11px;border-radius:99px;
+  background:var(--green-soft);color:#15803d;font-size:12px;font-weight:600;
+}
+.pill.warn{background:var(--amber-soft);color:#b45309}
+.pill.blue{background:var(--blue-soft);color:#1d4ed8}
+.dot{width:7px;height:7px;border-radius:99px;background:currentColor}
+.btn{
+  height:34px;border:1px solid var(--line);border-radius:9px;
+  background:white;color:#334155;padding:0 13px;
+  display:inline-flex;align-items:center;gap:7px;
+  font-size:12.5px;font-weight:600;white-space:nowrap;
+  transition:.15s;
+}
+.btn:hover{border-color:#cbd5e1;background:#f8fafc}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:white;box-shadow:0 6px 16px rgba(37,99,235,.2)}
+.btn.primary:hover{background:#1d4ed8;border-color:#1d4ed8}
+.btn.good{color:#15803d;border-color:#bbf7d0;background:var(--green-soft)}
+.btn.warn{color:#b45309;border-color:#fde68a;background:var(--amber-soft)}
+.btn.danger{color:#b91c1c;border-color:#fecaca;background:var(--red-soft)}
+.btn.ghost{background:transparent}
+.btn.sm{height:29px;padding:0 10px;font-size:12px}
+.content{padding:26px 30px 40px;max-width:1420px;width:100%;margin:0 auto}
+.hero{
+  position:relative;overflow:hidden;
+  border-radius:20px;padding:26px 28px;
+  background:
+    radial-gradient(700px 260px at 100% 0%,rgba(56,189,248,.22),transparent 60%),
+    linear-gradient(120deg,#0f172a 0%,#172554 58%,#1e3a8a 100%);
+  color:#eff6ff;box-shadow:0 18px 42px rgba(15,23,42,.16);
+}
+.hero:after{
+  content:"";position:absolute;right:-80px;bottom:-130px;width:320px;height:320px;border-radius:50%;
+  border:1px solid rgba(147,197,253,.22);
+}
+.hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;position:relative;z-index:1}
+.kicker{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#93c5fd;font-weight:700}
+.hero h1{font-size:27px;line-height:1.25;margin:9px 0 8px;letter-spacing:-.4px}
+.hero p{margin:0;color:#b6c7e2;max-width:680px;line-height:1.7;font-size:13px}
+.hero-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:20px;position:relative;z-index:1}
+.hero .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);color:#eff6ff}
+.hero .btn:hover{background:rgba(255,255,255,.14)}
+.hero .btn.primary{background:#3b82f6;border-color:#60a5fa;box-shadow:0 7px 20px rgba(37,99,235,.4)}
+.hero-version{text-align:right;position:relative;z-index:1;flex:0 0 auto}
+.hero-version .ver{font-size:22px;font-weight:800;letter-spacing:-.5px}
+.hero-version .sub{font-size:11px;color:#93c5fd;margin-top:5px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
+.metric{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:16px 17px;box-shadow:var(--shadow);min-width:0;
+}
+.metric-label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.3px;display:flex;align-items:center;gap:7px}
+.metric-value{font-size:19px;font-weight:800;margin-top:9px;letter-spacing:-.3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.metric-sub{font-size:11px;color:var(--muted);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grid2{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr);gap:16px;margin-top:16px}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);overflow:hidden;
+}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 19px;border-bottom:1px solid var(--line)}
+.card-title{display:flex;align-items:center;gap:9px;font-weight:800;font-size:14px}
+.card-title .bar{width:4px;height:16px;border-radius:99px;background:var(--blue)}
+.card-body{padding:17px 19px}
+.muted{color:var(--muted)}
+.mono{font-family:"Cascadia Mono",Consolas,"Microsoft YaHei UI",monospace}
+.rows{display:flex;flex-direction:column;gap:11px}
+.row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;font-size:12.5px}
+.row .k{color:var(--muted);flex:0 0 auto}
+.row .v{text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:7px;background:#f1f5f9;color:#475569;font-size:11px;font-weight:700}
+.tag.green{background:var(--green-soft);color:#15803d}
+.tag.amber{background:var(--amber-soft);color:#b45309}
+.tag.red{background:var(--red-soft);color:#b91c1c}
+.tag.blue{background:var(--blue-soft);color:#1d4ed8}
+.action-list{display:flex;flex-direction:column;gap:10px}
+.action{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:#fbfdff;
+}
+.action .a-title{font-weight:700;font-size:12.5px}
+.action .a-desc{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.55}
+.action-btns{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.path-list{display:flex;flex-direction:column;gap:8px}
+.path-item{border:1px solid var(--line);border-radius:11px;background:#fbfdff;padding:10px 12px}
+.path-label{font-size:10px;color:var(--muted);font-weight:800;letter-spacing:.5px;text-transform:uppercase}
+.path-value{display:block;margin-top:5px;font-size:11.5px;word-break:break-all;line-height:1.55}
+.log-panel{background:#0b1220;color:#cbd5e1;border-radius:0 0 var(--radius) var(--radius)}
+.log-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 17px;border-bottom:1px solid #1e293b;background:#0f172a;color:#94a3b8;font-size:11px}
+.log{
+  height:250px;overflow:auto;padding:13px 16px;
+  font-family:"Cascadia Mono",Consolas,"Microsoft YaHei UI",monospace;
+  font-size:11.5px;line-height:1.65;white-space:pre-wrap;word-break:break-word;
+}
+.log .empty{color:#64748b}
+.log-line{display:block}
+.taskbar{display:none;align-items:center;gap:10px;padding:10px 16px;background:#eff6ff;border-bottom:1px solid #dbeafe;color:#1e40af;font-size:12px}
+.taskbar.show{display:flex}
+.spinner{width:13px;height:13px;border:2px solid #bfdbfe;border-top-color:#2563eb;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.48);display:none;align-items:center;justify-content:center;z-index:100;padding:20px;backdrop-filter:blur(3px)}
+.modal-mask.show{display:flex}
+.modal{width:min(520px,100%);background:white;border-radius:17px;box-shadow:0 30px 90px rgba(15,23,42,.3);overflow:hidden}
+.modal-head{padding:19px 21px 0;font-size:16px;font-weight:800}
+.modal-body{padding:12px 21px 4px;color:#475569;line-height:1.7;font-size:13px}
+.modal-body label{display:block;font-size:11px;color:var(--muted);font-weight:800;margin:12px 0 6px;letter-spacing:.3px}
+.modal-body input{width:100%;height:40px;border:1px solid #dbe3ef;border-radius:10px;padding:0 12px;outline:none;background:#fbfdff}
+.modal-body input:focus{border-color:#93c5fd;box-shadow:0 0 0 3px #eff6ff}
+.modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:17px 21px 20px}
+.toast{
+  position:fixed;right:24px;bottom:24px;z-index:200;
+  max-width:min(420px,calc(100vw - 48px));
+  background:#0f172a;color:#f8fafc;border-radius:12px;padding:12px 15px;
+  box-shadow:0 16px 44px rgba(15,23,42,.3);font-size:12.5px;line-height:1.6;
+  opacity:0;transform:translateY(10px);pointer-events:none;transition:.18s;
+}
+.toast.show{opacity:1;transform:none}
+.toast.error{background:#7f1d1d}
+.small{font-size:11px}
+.flex{display:flex;align-items:center;gap:8px}
+.spacer{flex:1}
+.hidden{display:none!important}
+@media(max-width:1080px){
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid2{grid-template-columns:1fr}
+}
+@media(max-width:760px){
+  .sidebar{width:70px;flex-basis:70px;padding:16px 8px}
+  .brand{padding:2px 0 15px;justify-content:center}
+  .brand-text,.nav-title,.nav a span:not(.nav-dot),.sidebar-foot{display:none}
+  .nav a{justify-content:center;padding:11px}
+  .content{padding:16px}
+  .topbar{padding:0 16px}
+  .hero{padding:21px}
+  .hero-top{flex-direction:column}
+  .hero-version{text-align:left}
+  .metrics{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">SP</div>
+      <div class="brand-text">
+        <div class="brand-name">SweetPotato</div>
+        <div class="brand-sub">Client Updater</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <div class="nav-title">控制台</div>
+      <a href="#overview" class="active"><i class="nav-dot"></i><span>概览</span></a>
+      <a href="#client"><i class="nav-dot"></i><span>客户端更新</span></a>
+      <a href="#updater"><i class="nav-dot"></i><span>更新器</span></a>
+      <a href="#config"><i class="nav-dot"></i><span>配置锁</span></a>
+      <a href="#paths"><i class="nav-dot"></i><span>路径与环境</span></a>
+      <a href="#activity"><i class="nav-dot"></i><span>运行日志</span></a>
+    </nav>
+    <div class="sidebar-foot">
+      <div><b>本地 WebUI</b></div>
+      <div>仅监听 127.0.0.1</div>
+      <div>关闭窗口即退出服务</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb"><span>SweetPotatoClient</span><span>/</span><b>Updater</b></div>
+      <div class="top-actions">
+        <span class="pill" id="serverPill"><i class="dot"></i><span>本地服务</span></span>
+        <span class="pill blue" id="versionPill">v-</span>
+        <button class="btn sm" id="refreshBtn" type="button">刷新</button>
+        <button class="btn sm danger" id="exitBtn" type="button">退出</button>
+      </div>
+    </header>
+
+    <div class="content">
+      <section id="overview" class="hero">
+        <div class="hero-top">
+          <div>
+            <div class="kicker">SweetPotatoClient · Launcher</div>
+            <h1>一个页面，管理客户端与更新器。</h1>
+            <p>检查 Git 状态、同步客户端、切换配置锁、维护安装路径；所有操作都在本机浏览器内完成。</p>
+            <div class="hero-actions">
+              <button class="btn primary" type="button" data-action="client-update">更新客户端</button>
+              <button class="btn" type="button" data-action="updater-update">检查更新器</button>
+              <button class="btn" type="button" id="openFolderBtn">打开客户端目录</button>
+            </div>
+          </div>
+          <div class="hero-version">
+            <div class="ver" id="heroVersion">v-</div>
+            <div class="sub">CURRENT UPDATER</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">客户端状态</div>
+          <div class="metric-value" id="metricClient">检查中...</div>
+          <div class="metric-sub" id="metricClientSub">正在读取 Git 状态</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Git 同步</div>
+          <div class="metric-value" id="metricGit">-</div>
+          <div class="metric-sub" id="metricGitSub">-</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Java 运行时</div>
+          <div class="metric-value" id="metricJava">-</div>
+          <div class="metric-sub" id="metricJavaSub">-</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">PCL 配置锁</div>
+          <div class="metric-value" id="metricConfig">-</div>
+          <div class="metric-sub" id="metricConfigSub">-</div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="stack">
+          <section class="card" id="client">
+            <div class="card-head">
+              <div class="card-title"><i class="bar"></i> SweetPotatoClient</div>
+              <span class="tag blue mono" id="branchTag">-</span>
+            </div>
+            <div class="card-body">
+              <div class="rows">
+                <div class="row"><span class="k">客户端路径</span><span class="v mono" id="clientPath">-</span></div>
+                <div class="row"><span class="k">本地提交</span><span class="v" id="headText">-</span></div>
+                <div class="row"><span class="k">上游提交</span><span class="v" id="upstreamText">-</span></div>
+                <div class="row"><span class="k">本地改动</span><span class="v" id="dirtyText">-</span></div>
+                <div class="row"><span class="k">同步状态</span><span class="v" id="syncText">-</span></div>
+              </div>
+              <div class="flex" style="margin-top:16px">
+                <span class="small muted">更新前会先解锁 PCL 配置，失败不会强制覆盖本地改动。</span>
+                <span class="spacer"></span>
+                <button class="btn primary sm" type="button" data-action="client-update">立即更新</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" id="updater">
+            <div class="card-head">
+              <div class="card-title"><i class="bar"></i> 更新器</div>
+              <span class="tag" id="cloudTag">查询中...</span>
+            </div>
+            <div class="card-body">
+              <div class="rows">
+                <div class="row"><span class="k">当前版本</span><span class="v mono" id="updaterVersion">-</span></div>
+                <div class="row"><span class="k">云端版本</span><span class="v" id="cloudVersion">-</span></div>
+                <div class="row"><span class="k">更新器仓库</span><span class="v mono" id="updaterRepo">-</span></div>
+              </div>
+              <div class="flex" style="margin-top:16px">
+                <span class="small muted">通过 Release 下载并校验 SHA-256 后热替换。</span>
+                <span class="spacer"></span>
+                <button class="btn sm" type="button" data-action="updater-update">检查更新器</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="stack">
+          <section class="card" id="config">
+            <div class="card-head">
+              <div class="card-title"><i class="bar"></i> 配置锁</div>
+              <span class="tag" id="configTag">-</span>
+            </div>
+            <div class="card-body">
+              <p class="muted small" style="margin:0 0 13px;line-height:1.7">
+                修改 PCL 设置前解锁；修改完成后回锁，并自动把 Java 路径固定回内置 JDK。
+              </p>
+              <div class="rows">
+                <div class="row"><span class="k">PCL 配置</span><span class="v mono" id="configPath">-</span></div>
+              </div>
+              <div class="action-btns" style="justify-content:flex-start;margin-top:15px">
+                <button class="btn warn sm" type="button" data-action="config-unlock">+W 解锁</button>
+                <button class="btn good sm" type="button" data-action="config-relock">-W 回锁</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" id="paths">
+            <div class="card-head">
+              <div class="card-title"><i class="bar"></i> 路径与环境</div>
+              <span class="tag green" id="gitTag">Git</span>
+            </div>
+            <div class="card-body">
+              <div class="path-list">
+                <div class="path-item"><div class="path-label">SweetPotatoClient_PATH</div><span class="path-value mono" id="envClient">-</span></div>
+                <div class="path-item"><div class="path-label">SweetPotatoClient_Git_PATH</div><span class="path-value mono" id="envGit">-</span></div>
+                <div class="path-item"><div class="path-label">SweetPotatoClient_Java_PATH</div><span class="path-value mono" id="envJava">-</span></div>
+              </div>
+              <div class="action-btns" style="justify-content:flex-start;margin-top:14px">
+                <button class="btn sm" type="button" id="selectClientBtn">使用已有客户端</button>
+                <button class="btn sm" type="button" id="installClientBtn">安装客户端</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <section class="card" id="activity" style="margin-top:16px">
+        <div class="card-head">
+          <div class="card-title"><i class="bar"></i> 运行日志</div>
+          <div class="flex">
+            <span class="tag" id="taskTag">空闲</span>
+            <button class="btn ghost sm" type="button" id="clearLogBtn">清空显示</button>
+          </div>
+        </div>
+        <div class="taskbar" id="taskbar"><span class="spinner"></span><span id="taskText">任务执行中...</span></div>
+        <div class="log-panel">
+          <div class="log-head"><span id="logTitle">updater.log</span><span>UTF-8 · localhost</span></div>
+          <div class="log" id="log"><span class="empty">等待操作...</span></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div class="modal-mask" id="modalMask">
+  <div class="modal">
+    <div class="modal-head" id="modalTitle">确认操作</div>
+    <div class="modal-body">
+      <div id="modalText">确定执行此操作吗？</div>
+      <div id="pathWrap" class="hidden">
+        <label for="pathInput">客户端目录</label>
+        <input id="pathInput" type="text" placeholder="D:\minecraft\.minecraft\versions" spellcheck="false">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" id="modalCancel">取消</button>
+      <button class="btn primary" type="button" id="modalOk">确认</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const state = { data: null, busy: false, modal: null, lastLog: "" };
+  let refreshTimer = 0;
+
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function short(value, max) {
+    const text = String(value == null ? "" : value);
+    return text.length > max ? text.slice(0, max - 1) + "…" : text;
+  }
+
+  function toast(message, error) {
+    const node = $("toast");
+    node.textContent = message;
+    node.classList.toggle("error", Boolean(error));
+    node.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => node.classList.remove("show"), 3600);
+  }
+
+  async function api(url, options) {
+    const response = await fetch(url, Object.assign({ cache: "no-store" }, options || {}));
+    let body = null;
+    try { body = await response.json(); } catch (_) { body = null; }
+    if (!response.ok) {
+      throw new Error(body && body.message ? body.message : "HTTP " + response.status);
+    }
+    return body;
+  }
+
+  function setText(id, text) {
+    const node = $(id);
+    if (node) node.textContent = text == null ? "-" : text;
+  }
+
+  function setTag(id, text, tone) {
+    const node = $(id);
+    if (!node) return;
+    node.textContent = text;
+    node.className = "tag" + (tone ? " " + tone : "");
+  }
+
+  function render(data) {
+    state.data = data;
+    const repo = data.repo;
+    const repoReady = data.repoReady !== false;
+    const ahead = Number(data.ahead || 0);
+    const behind = Number(data.behind || 0);
+    const config = data.configExists ? (data.configReadOnly ? "只读锁定" : "可写解锁") : "未生成";
+
+    setText("versionPill", data.version);
+    setText("heroVersion", data.version);
+    setText("updaterVersion", data.version);
+    setText("clientPath", data.client || "未找到客户端");
+    setText("headText", repoReady ? ((data.head ? data.head + "  " : "") + (data.headSubject || "-")) : "读取中...");
+    setText("upstreamText", repoReady ? ((data.upstreamShort ? data.upstreamShort + "  " : "") + (data.upstream || "-")) : "读取中...");
+    setText("dirtyText", data.dirty < 0 ? "未扫描工作区（避免阻塞）" : (data.dirty ? data.dirty + " 个文件有本地改动" : "工作区干净"));
+    setText("syncText", repoReady ? (behind > 0 ? "落后上游 " + behind + " 个提交" : (ahead > 0 ? "本地领先 " + ahead + " 个提交" : "已与上游同步")) : "读取中...");
+    setText("branchTag", repoReady ? (data.branch || "no-repo") : "读取中");
+    setText("cloudVersion", data.cloudLatest || (data.cloudLoading ? "查询中..." : "未知"));
+    setText("updaterRepo", "LiSFeDCo/SweetPotatoClient-Updater");
+    setText("configPath", data.configPath || "-");
+    setText("envClient", data.envClientUser || data.envClient || data.client || "-");
+    setText("envGit", data.envGitUser || data.envGit || data.gitDisplayPath || "-");
+    setText("envJava", data.envJavaUser || data.envJava || data.javaHome || "-");
+    setText("metricJava", data.javaVersion || "未知");
+    setText("metricJavaSub", short(data.javaHome || "-", 38));
+    setText("metricConfig", config);
+    setText("metricConfigSub", data.configExists ? data.configPath : "未找到 PCL/config.v1.yml");
+    setText("metricGit", repoReady ? (behind > 0 ? "落后 " + behind : (ahead > 0 ? "领先 " + ahead : "已同步")) : "读取中...");
+    setText("metricGitSub", repoReady ? ((data.branch || "-") + " · " + (data.head || "-")) : "正在读取仓库状态");
+    setText("metricClient", repoReady ? (behind > 0 ? "需要更新" : (repo ? "已就绪" : "不可用")) : "读取中...");
+    setText("metricClientSub", data.client || "-");
+
+    setTag("cloudTag", data.updaterNewer ? "有新版本 " + data.cloudLatest : (data.cloudLatest ? "已是最新" : (data.cloudLoading ? "查询中" : "查询失败")), data.updaterNewer ? "amber" : "green");
+    setTag("configTag", data.configExists ? (data.configReadOnly ? "已锁定" : "已解锁") : "未生成", data.configExists ? (data.configReadOnly ? "green" : "amber") : "");
+    setTag("gitTag", data.gitReady ? "Git 已就绪" : "Git 检查中", data.gitReady ? "green" : "amber");
+
+    const serverPill = $("serverPill");
+    serverPill.className = "pill";
+    if (data.server) {
+      try {
+        const addr = new URL(data.server);
+        serverPill.querySelector("span").textContent = addr.host;
+      } catch (_) {
+        serverPill.querySelector("span").textContent = "本地服务";
+      }
+    } else {
+      serverPill.querySelector("span").textContent = "本地服务";
+    }
+
+    const task = data.task || null;
+    const running = Boolean(task && task.running);
+    state.busy = running;
+    document.querySelectorAll("[data-action]").forEach(button => {
+      button.disabled = running;
+    });
+    $("taskTag").textContent = running ? (task.title || "执行中") : (task && task.ok === false ? "失败" : "空闲");
+    $("taskTag").className = "tag" + (running ? " blue" : (task && task.ok === false ? " red" : " green"));
+    $("taskbar").classList.toggle("show", running);
+    if (running) {
+      $("taskText").textContent = (task.title || "任务执行中") + " · 请稍候...";
+    }
+    $("logTitle").textContent = "updater.log" + (task && task.title ? " · " + task.title : "");
+
+    const lines = (task && task.log && task.log.length) ? task.log : [];
+    const logNode = $("log");
+    if (!lines.length) {
+      logNode.innerHTML = '<span class="empty">等待操作...</span>';
+    } else {
+      const text = lines.map(line => '<span class="log-line">' + escapeHtml(line) + "</span>").join("");
+      if (text !== state.lastLog) {
+        const nearBottom = logNode.scrollTop + logNode.clientHeight >= logNode.scrollHeight - 24;
+        logNode.innerHTML = text;
+        state.lastLog = text;
+        if (nearBottom || running) logNode.scrollTop = logNode.scrollHeight;
+      }
+    }
+
+    $("openFolderBtn").disabled = !data.client;
+    $("selectClientBtn").disabled = running;
+    $("installClientBtn").disabled = running;
+    $("refreshBtn").disabled = false;
+  }
+
+  async function refresh() {
+    try {
+      const data = await api("/api/overview");
+      render(data);
+    } catch (error) {
+      setTag("serverPill", "连接断开", "red");
+      toast(error.message, true);
+    }
+  }
+
+  function openModal(options) {
+    state.modal = options;
+    $("modalTitle").textContent = options.title;
+    $("modalText").textContent = options.text || "";
+    $("pathWrap").classList.toggle("hidden", !options.path);
+    $("pathInput").value = options.value || "";
+    $("modalOk").textContent = options.okText || "确认";
+    $("modalOk").className = "btn " + (options.danger ? "danger" : "primary");
+    $("modalMask").classList.add("show");
+    setTimeout(() => {
+      if (options.path) $("pathInput").focus();
+      else $("modalOk").focus();
+    }, 30);
+  }
+
+  function closeModal() {
+    state.modal = null;
+    $("modalMask").classList.remove("show");
+  }
+
+  async function submitAction(action, payload) {
+    try {
+      await api("/api/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({ action }, payload || {}))
+      });
+      toast("任务已开始");
+      await refresh();
+    } catch (error) {
+      toast(error.message, true);
+    }
+  }
+
+  function confirmAction(action, title, text, danger) {
+    openModal({
+      title,
+      text,
+      danger,
+      okText: "开始",
+      onOk: () => submitAction(action)
+    });
+  }
+
+  function pathAction(action, title, text) {
+    openModal({
+      title,
+      text,
+      path: true,
+      value: state.data && state.data.client ? state.data.client : "",
+      okText: "执行",
+      onOk: (value) => {
+        if (!value.trim()) {
+          toast("请输入目录", true);
+          return false;
+        }
+        return submitAction(action, { path: value.trim() });
+      }
+    });
+  }
+
+  document.addEventListener("click", event => {
+    const actionButton = event.target.closest("[data-action]");
+    if (actionButton) {
+      const action = actionButton.dataset.action;
+      const map = {
+        "client-update": ["更新 SweetPotatoClient", "会从上游拉取最新客户端。更新前自动解锁配置，失败不会强制覆盖本地改动。", false],
+        "updater-update": ["更新 SweetPotatoClient-Updater", "通过 Release 检查并下载更新器。下载后会校验 SHA-256，随后热替换 update.exe。", false],
+        "config-unlock": ["解锁 PCL 配置", "将移除 PCL/config.v1.yml 的只读属性，之后可以启动 PCL 修改设置。", false],
+        "config-relock": ["回锁 PCL 配置", "将固定 Java 路径为内置 JDK，并恢复 PCL/config.v1.yml 只读。", false]
+      };
+      const entry = map[action];
+      if (entry) confirmAction(action, entry[0], entry[1], entry[2]);
+      return;
+    }
+    const target = event.target;
+    if (target.id === "modalCancel" || target === $("modalMask")) {
+      closeModal();
+    }
+  });
+
+  $("modalOk").addEventListener("click", async () => {
+    const modal = state.modal;
+    if (!modal || !modal.onOk) {
+      closeModal();
+      return;
+    }
+    const value = $("pathInput").value;
+    const result = modal.onOk(modal.path ? value : undefined);
+    if (result === false) return;
+    closeModal();
+    if (result && typeof result.then === "function") await result;
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeModal();
+    if (event.key === "Enter" && $("modalMask").classList.contains("show") && state.modal && state.modal.path) {
+      $("modalOk").click();
+    }
+  });
+
+  $("refreshBtn").addEventListener("click", async () => {
+    await refresh();
+    toast("状态已刷新");
+  });
+
+  $("openFolderBtn").addEventListener("click", async () => {
+    try {
+      await api("/api/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "open-folder" })
+      });
+    } catch (error) {
+      toast(error.message, true);
+    }
+  });
+
+  $("selectClientBtn").addEventListener("click", () => {
+    pathAction("select-client", "使用已有客户端", "输入 SweetPotatoClient 根目录，更新器会校验 .git 并写入三套环境变量。");
+  });
+
+  $("installClientBtn").addEventListener("click", () => {
+    pathAction("install", "安装客户端", "输入安装位置，例如 D:\\minecraft\\.minecraft\\versions。会克隆到该目录下的 SweetPotatoClient。");
+  });
+
+  $("clearLogBtn").addEventListener("click", () => {
+    state.lastLog = "";
+    $("log").innerHTML = '<span class="empty">已清空显示，下一次操作会重新记录。</span>';
+  });
+
+  $("exitBtn").addEventListener("click", () => {
+    openModal({
+      title: "退出更新器",
+      text: "退出后本地 WebUI 将停止，浏览器页面会失去连接。",
+      danger: true,
+      okText: "退出",
+      onOk: () => submitAction("exit")
+    });
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refresh();
+  });
+
+  refresh();
+  refreshTimer = setInterval(() => {
+    if (!document.hidden) refresh();
+  }, 1600);
+  window.addEventListener("beforeunload", () => clearInterval(refreshTimer));
+})();
+</script>
+</body>
+</html>

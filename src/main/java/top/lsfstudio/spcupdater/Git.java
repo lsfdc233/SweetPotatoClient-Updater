@@ -101,6 +101,40 @@ public final class Git {
                 gitReady = true;
                 return;
             }
+
+            // 启动器已经在 Java 启动前完成 Git 检查；状态文件比 Java 自己
+            // 再探测系统 Git 更权威，避免变量 Git 被系统 Git 覆盖。
+            Path status = statusFile();
+            try {
+                if (Files.isRegularFile(status)) {
+                    String line = Files.readString(status).trim();
+                    if (line.startsWith("env|")) {
+                        gitExecutable = line.substring("env|".length()).trim();
+                        gitDisplayPath = gitExecutable;
+                        gitReady = true;
+                        return;
+                    }
+                    if (line.startsWith("system|")) {
+                        gitExecutable = "git";
+                        gitDisplayPath = "系统 PATH";
+                        gitReady = true;
+                        return;
+                    }
+                    if (line.startsWith("bundled|")) {
+                        gitExecutable = line.substring("bundled|".length()).trim();
+                        gitDisplayPath = gitExecutable;
+                        gitReady = true;
+                        return;
+                    }
+                    if (line.startsWith("failed|")) {
+                        gitFailed = true;
+                        return;
+                    }
+                }
+            } catch (Exception ignored) {
+                // 状态文件可能还在写
+            }
+
             Result probe = run(Path.of("."), "--version");
             if (probe.ok() && probe.first().startsWith("git version")) {
                 gitExecutable = "git";
@@ -108,7 +142,6 @@ public final class Git {
                 gitReady = true;
                 return;
             }
-            Path status = statusFile();
             long deadline = System.currentTimeMillis() + 180_000L;
             while (System.currentTimeMillis() < deadline) {
                 if (gitReady || gitFailed) {

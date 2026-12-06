@@ -1,6 +1,7 @@
 # SweetPotatoClient-Updater
 
-SweetPotatoClient 整合包的更新器 / 配置锁工具（Java 控制台 TUI）。
+SweetPotatoClient 整合包的更新器。默认启动本地 WebUI（随机端口 + 自动打开浏览器），
+也保留旧的控制台 TUI（`--console`）。
 
 - 更新器版本：见仓库根目录 `VERSION` 文件
 - 更新器仓库：<https://git.lsfstudio.top:21619/LiSFeDCo/SweetPotatoClient-Updater.git>
@@ -15,6 +16,11 @@ SweetPotatoClient 整合包的更新器 / 配置锁工具（Java 控制台 TUI�
 | `[3] +W 解锁配置文件` | 去掉 `PCL/config.v1.yml` 的只读，供 PCL 修改设置 |
 | `[4] -W 回锁配置文件` | 把 Java 路径改回内置 JDK 相对路径，并恢复只读 |
 | `[5] 退出` | 退出 |
+
+WebUI 默认在 `127.0.0.1` 的随机端口启动，仅本机可访问，并在启动后打开浏览器。
+页面可查看 Git/客户端/Java/配置状态，执行客户端更新、更新器更新、配置解锁/回锁、
+安装或切换客户端路径。WebUI 触发的客户端更新使用安全模式：失败时不会自动强制
+`reset --hard`。
 
 首屏会等云端版本查询完成（最多 6 秒）再绘制，避免一直显示「查询中...」；每次从子界面返回菜单都会清屏并清理回滚缓冲。
 有新版本时会在菜单里提示，并在 `[2]` 后面标出新版本号。
@@ -80,15 +86,19 @@ SweetPotatoClient-Updater\build\libs\SweetPotatoClient-Updater-<版本号>.jar
 
 ## 运行
 
-把 `update.exe` 放到 `SweetPotatoClient` 根目录即可双击运行；
+把 `update.exe` 放到 `SweetPotatoClient` 根目录即可双击运行；默认启动本地 WebUI
+（随机端口，自动打开浏览器）。
 
 ```bat
-update.exe                        :: 自动向上查找 SweetPotatoClient 仓库
+update.exe                        :: 启动 WebUI（随机端口 + 自动浏览器）
+update.exe --console              :: 使用旧控制台 TUI
+update.exe --no-browser           :: 启动 WebUI 但不自动打开浏览器
 update.exe --client=D:\path\to\SweetPotatoClient
 update.exe --color                :: 强制彩色（默认自动检测）
 update.exe --no-color             :: 关闭颜色
 update.exe --version              :: 显示版本
 update.exe update [-y]            :: 直接执行客户端更新（-y 自动确认，无交互）
+update.exe updater-update         :: 直接更新更新器
 ```
 
 颜色：

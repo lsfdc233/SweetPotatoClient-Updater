@@ -41,6 +41,14 @@ public final class Launcher {
     }
     /** 直接读 JVM 的控制台编码属性，不启动 cmd/chcp。 */
     public static Charset consoleCharset() {
+        String forced = System.getenv("SPC_UPDATER_OUTPUT_ENCODING");
+        if (forced != null && !forced.isBlank()) {
+            try {
+                return Charset.forName(forced.trim());
+            } catch (Exception ignored) {
+                // 使用系统默认
+            }
+        }
         if (!isWindows()) {
             return Charset.defaultCharset();
         }
