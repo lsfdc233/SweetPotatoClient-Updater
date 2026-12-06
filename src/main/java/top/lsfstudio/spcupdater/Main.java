@@ -28,6 +28,7 @@ public final class Main {
     private volatile String latestReleaseError = "";
     private boolean autoMode;
     private boolean safeMode;
+    private boolean optionsBackupActive;
 
     private Main(Path client) {
         this.client = client;
@@ -99,10 +100,16 @@ public final class Main {
         app.safeMode = safeMode;
         if ("update".equals(command)) {
             app.client = app.resolveClientPath();
+            if (app.client != null) {
+                OptionsBackup.restorePending(app.client);
+            }
             app.pcl = new PclConfig(app.client);
             app.runCliUpdate();
         } else if ("updater-update".equals(command)) {
             app.client = app.resolveClientPath();
+            if (app.client != null) {
+                OptionsBackup.restorePending(app.client);
+            }
             app.pcl = new PclConfig(app.client);
             app.updateUpdater();
         } else if (consoleMode) {
@@ -121,6 +128,9 @@ public final class Main {
         Ui.println();
         Ui.println("  正在检查客户端文件......");
         client = resolveClientPathForWebUi();
+        if (client != null) {
+            OptionsBackup.restorePending(client);
+        }
         pcl = client == null ? null : new PclConfig(client);
         removeStaleOldExe();
         if (client == null) {
@@ -199,6 +209,9 @@ public final class Main {
         Ui.println();
         Ui.println("  正在检查客户端文件......");
         client = resolveClientPath();
+        if (client != null) {
+            OptionsBackup.restorePending(client);
+        }
         pcl = new PclConfig(client);
         removeStaleOldExe();
         Ui.clear();
@@ -1041,6 +1054,7 @@ public final class Main {
 
     private boolean updateClient() {
         Ui.title("更新 SweetPotatoClient");
+        optionsBackupActive = false;
         reportProgress(3, "准备更新");
         if (!Git.ready()) {
             Ui.println("  等待 Git 就绪......");
@@ -1142,6 +1156,18 @@ public final class Main {
         Ui.println();
         if (!autoMode && !Ui.confirm("确认更新？(y/n)")) {
             Ui.println("  已取消。");
+            returnHome();
+            return false;
+        }
+
+        try {
+            optionsBackupActive = OptionsBackup.create(client);
+            if (optionsBackupActive) {
+                Ui.println("  已备份 options.txt，更新完成后会覆盖恢复。");
+            }
+        } catch (Exception e) {
+            optionsBackupActive = false;
+            Ui.println(Ui.red("  备份 options.txt 失败，已取消更新：" + e.getMessage()));
             returnHome();
             return false;
         }
@@ -1529,6 +1555,14 @@ public final class Main {
     }
 
     private void returnHome() {
+        if (optionsBackupActive && client != null) {
+            if (OptionsBackup.restorePending(client)) {
+                Ui.println("  已用备份覆盖 options.txt。");
+            } else {
+                Ui.println(Ui.yellow("  options.txt 恢复失败，备份已保留，下次启动会重试。"));
+            }
+            optionsBackupActive = false;
+        }
         if (!autoMode) {
             Ui.pause("按 Enter 返回主菜单...");
         }
