@@ -324,7 +324,14 @@ public final class Main {
         Process process = new ProcessBuilder("setx", name, value)
                 .redirectErrorStream(true)
                 .start();
-        process.waitFor(8, java.util.concurrent.TimeUnit.SECONDS);
+        boolean finished = process.waitFor(8, java.util.concurrent.TimeUnit.SECONDS);
+        if (!finished) {
+            process.destroyForcibly();
+            throw new IOException("setx 超时：" + name);
+        }
+        if (process.exitValue() != 0) {
+            throw new IOException("setx 失败：" + name + " (exit " + process.exitValue() + ")");
+        }
     }
 
     private static Path findClientGit(Path dir) {
