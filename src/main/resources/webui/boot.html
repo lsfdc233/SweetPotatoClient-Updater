@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安装 SweetPotatoClient</title>
+<style>
+:root{
+  --bg:#f4f7fb;--panel:#fff;--ink:#0f172a;--muted:#64748b;--line:#e6ebf3;
+  --blue:#2563eb;--blue-soft:#eff6ff;--green:#16a34a;--green-soft:#ecfdf3;
+  --amber:#d97706;--amber-soft:#fffbeb;--red:#dc2626;--red-soft:#fef2f2;
+  --shadow:0 16px 44px rgba(15,23,42,.08);--radius:18px;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{
+  margin:0;color:var(--ink);background:
+  radial-gradient(1100px 500px at 80% -10%,#e4efff 0,transparent 62%),
+  radial-gradient(700px 420px at 0% 100%,#e9fbf2 0,transparent 58%),
+  var(--bg);
+  font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  font-size:14px;-webkit-font-smoothing:antialiased;
+}
+button,input{font:inherit}
+button{cursor:pointer}
+.shell{width:min(1080px,calc(100% - 36px));margin:0 auto;padding:24px 0 42px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:3px 2px 22px}
+.brand{display:flex;align-items:center;gap:11px}
+.mark{width:40px;height:40px;border-radius:13px;background:linear-gradient(135deg,#60a5fa,#2563eb);color:#fff;display:grid;place-items:center;font-weight:800;letter-spacing:-1px;box-shadow:0 10px 22px rgba(37,99,235,.3)}
+.brand-name{font-weight:800;font-size:15px}
+.brand-sub{font-size:11px;color:#64748b;margin-top:2px}
+.pill{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:99px;background:var(--green-soft);color:#15803d;font-size:12px;font-weight:700}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.hero{
+  position:relative;overflow:hidden;border-radius:22px;padding:28px 30px;color:#eff6ff;
+  background:
+    radial-gradient(700px 260px at 100% 0%,rgba(56,189,248,.22),transparent 60%),
+    linear-gradient(120deg,#0f172a 0%,#172554 60%,#1e3a8a 100%);
+  box-shadow:0 20px 48px rgba(15,23,42,.18);
+  display:grid;grid-template-columns:minmax(0,1.3fr) minmax(260px,.7fr);gap:28px;
+}
+.hero:after{content:"";position:absolute;right:-100px;bottom:-150px;width:340px;height:340px;border-radius:50%;border:1px solid rgba(147,197,253,.2)}
+.kicker{font-size:10px;letter-spacing:2px;color:#93c5fd;font-weight:800;text-transform:uppercase}
+.hero h1{font-size:30px;line-height:1.22;margin:10px 0 9px;letter-spacing:-.6px;position:relative;z-index:1}
+.hero p{color:#b8c9e4;line-height:1.8;font-size:13px;margin:0;max-width:640px;position:relative;z-index:1}
+.hero-note{display:flex;align-items:center;gap:8px;margin-top:18px;color:#dbeafe;font-size:11.5px;position:relative;z-index:1}
+.hero-note b{color:#fff}
+.checks{position:relative;z-index:1;display:flex;flex-direction:column;gap:9px}
+.check{border:1px solid rgba(147,197,253,.18);background:rgba(255,255,255,.07);border-radius:12px;padding:10px 12px}
+.check-k{font-size:10px;color:#93c5fd;font-weight:800;letter-spacing:.5px}
+.check-v{font-size:12px;color:#eff6ff;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:16px;margin-top:17px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.card-head{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.card-title{font-weight:800;font-size:15px;display:flex;align-items:center;gap:9px}
+.bar{width:4px;height:17px;background:var(--blue);border-radius:99px}
+.card-body{padding:18px 20px}
+label{display:block;font-size:10.5px;font-weight:800;letter-spacing:.4px;color:var(--muted);margin:0 0 7px}
+.path{display:flex;gap:8px}
+.path input{flex:1;min-width:0;height:43px;border:1px solid #dbe3ef;border-radius:10px;padding:0 12px;outline:none;background:#fbfdff;color:var(--ink);font-family:"Cascadia Mono",Consolas,"Microsoft YaHei UI",monospace;font-size:12px}
+.path input:focus{border-color:#93c5fd;box-shadow:0 0 0 3px #eff6ff}
+.hint{font-size:11px;color:var(--muted);line-height:1.7;margin-top:8px}
+.hint b{color:#334155}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
+.btn{height:37px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#334155;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:12.5px;font-weight:700;white-space:nowrap;transition:.15s}
+.btn:hover{border-color:#cbd5e1;background:#f8fafc}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 7px 17px rgba(37,99,235,.22)}
+.btn.primary:hover{background:#1d4ed8}
+.btn.ghost{background:#f8fafc}
+.progress-wrap{display:none;margin-top:18px}
+.progress-head{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:8px}
+.progress-head .pct{color:var(--blue);font-family:Consolas,monospace}
+.track{height:10px;border-radius:99px;background:#e8eef8;overflow:hidden}
+.bar-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#60a5fa,#2563eb);transition:width .3s ease}
+.log{display:none;margin-top:13px;background:#0b1220;color:#cbd5e1;border-radius:10px;padding:11px 13px;height:150px;overflow:auto;font-family:"Cascadia Mono",Consolas,"Microsoft YaHei UI",monospace;font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.status-list{display:flex;flex-direction:column;gap:9px}
+.status-row{display:flex;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:10px;background:#fbfdff;padding:9px 11px;font-size:11.5px}
+.status-row .k{color:var(--muted);font-weight:700}
+.status-row .v{text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:"Cascadia Mono",Consolas,"Microsoft YaHei UI",monospace}
+.note{font-size:11px;color:var(--muted);line-height:1.8;margin:12px 0 0}
+.error{display:none;border:1px solid #fecaca;background:var(--red-soft);color:#b91c1c;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.7;margin-top:13px}
+.success{display:none;border:1px solid #bbf7d0;background:var(--green-soft);color:#15803d;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.7;margin-top:13px}
+.footer{display:flex;justify-content:space-between;gap:12px;margin-top:18px;color:#94a3b8;font-size:10.5px}
+.hidden{display:none!important}
+@media(max-width:820px){
+  .hero{grid-template-columns:1fr}
+  .grid{grid-template-columns:1fr}
+  .hero h1{font-size:25px}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">SP</div>
+      <div><div class="brand-name">SweetPotatoClient</div><div class="brand-sub">Launcher Setup</div></div>
+    </div>
+    <span class="pill"><i class="dot"></i><span id="serverPill">本地服务</span></span>
+  </header>
+
+  <section class="hero">
+    <div>
+      <div class="kicker">First Run · Client Setup</div>
+      <h1 id="bootTitle">还没有可用的客户端实例</h1>
+      <p id="bootDesc">选择一个安装目录，更新器会克隆 SweetPotatoClient，并写入客户端、Git、Java 三套路径变量。安装完成后会自动进入管理页。</p>
+      <div class="hero-note"><b>启动器检查：</b>Git 与 Java 由更新器启动器优先从变量读取，其次使用系统，最后才使用自释放工具。</div>
+    </div>
+    <div class="checks">
+      <div class="check"><div class="check-k">GIT</div><div class="check-v" id="checkGit">检查中...</div></div>
+      <div class="check"><div class="check-k">JAVA</div><div class="check-v" id="checkJava">检查中...</div></div>
+      <div class="check"><div class="check-k">CLIENT PATH</div><div class="check-v" id="checkClient">未安装</div></div>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title"><i class="bar"></i> 安装 SweetPotatoClient</div>
+        <span class="pill" id="statePill" style="background:#eff6ff;color:#1d4ed8">等待安装</span>
+      </div>
+      <div class="card-body">
+        <label for="installPath">安装目录</label>
+        <div class="path">
+          <input id="installPath" type="text" placeholder="D:\minecraft\.minecraft\versions" spellcheck="false" autocomplete="off">
+        </div>
+        <div class="hint">实际克隆位置：<b id="targetPreview">选择目录后显示</b></div>
+
+        <div class="actions">
+          <button class="btn primary" id="installBtn" type="button">开始安装</button>
+          <button class="btn" id="selectBtn" type="button">使用已有客户端</button>
+          <button class="btn ghost hidden" id="enterBtn" type="button">进入管理页</button>
+        </div>
+
+        <div class="progress-wrap" id="progressWrap">
+          <div class="progress-head"><span id="phase">准备中...</span><span class="pct" id="percent">0%</span></div>
+          <div class="track"><div class="bar-fill" id="barFill"></div></div>
+        </div>
+        <div class="log" id="log"></div>
+        <div class="error" id="error"></div>
+        <div class="success" id="success"></div>
+
+        <p class="note">目前目录仅在本机操作；安装成功后页面会自动切换到管理页。更新过程中请不要关闭这个窗口。</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title"><i class="bar"></i> 当前环境</div>
+      </div>
+      <div class="card-body">
+        <div class="status-list">
+          <div class="status-row"><span class="k">Git 路径</span><span class="v" id="envGit">-</span></div>
+          <div class="status-row"><span class="k">Java 路径</span><span class="v" id="envJava">-</span></div>
+          <div class="status-row"><span class="k">客户端变量</span><span class="v" id="envClient">-</span></div>
+        </div>
+        <p class="note">安装成功后写入：<br>SweetPotatoClient_PATH<br>SweetPotatoClient_Git_PATH<br>SweetPotatoClient_Java_PATH</p>
+      </div>
+    </section>
+  </div>
+
+  <footer class="footer"><span>SweetPotatoClient Updater · local setup</span><span id="version">v-</span></footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const state = { data: null, installing: false, action: "", taskRunning: false, startedAt: "", timer: 0 };
+
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  async function api(url, options) {
+    const response = await fetch(url, Object.assign({ cache: "no-store" }, options || {}));
+    let body = null;
+    try { body = await response.json(); } catch (_) { body = null; }
+    if (!response.ok) throw new Error(body && body.message ? body.message : "HTTP " + response.status);
+    return body;
+  }
+
+  function setText(id, text) {
+    const node = $(id);
+    if (node) node.textContent = text == null ? "-" : text;
+  }
+
+  function showError(message) {
+    const node = $("error");
+    node.textContent = message;
+    node.style.display = message ? "block" : "none";
+  }
+
+  function showSuccess(message) {
+    const node = $("success");
+    node.textContent = message;
+    node.style.display = message ? "block" : "none";
+  }
+
+  function updateTarget() {
+    const value = $("installPath").value.trim();
+    if (!value) {
+      $("targetPreview").textContent = "选择目录后显示";
+      return;
+    }
+    const last = value.split(/[\\/]/).filter(Boolean).pop() || "";
+    $("targetPreview").textContent = /^SweetPotatoClient$/i.test(last)
+      ? value
+      : value.replace(/[\\/]+$/, "") + "\\SweetPotatoClient";
+  }
+
+  function render(data) {
+    state.data = data;
+    setText("serverPill", data.server ? (() => { try { return new URL(data.server).host; } catch (_) { return "本地服务"; } })() : "本地服务");
+    setText("version", data.version);
+    setText("checkGit", data.gitReady ? ("已就绪 · " + (data.gitDisplayPath || "Git")) : "未就绪");
+    setText("checkJava", (data.javaVersion || "未知") + " · " + (data.javaHome || ""));
+    setText("checkClient", data.client || "未安装");
+    setText("envGit", data.envGitUser || data.envGit || data.gitDisplayPath || "-");
+    setText("envJava", data.envJavaUser || data.envJava || data.javaHome || "-");
+    setText("envClient", data.envClientUser || data.envClient || "未设置");
+    if (!$("installPath").value && data.suggestedInstallPath) {
+      $("installPath").value = data.suggestedInstallPath;
+    }
+    updateTarget();
+
+    if (data.client) {
+      setText("bootTitle", "已找到客户端实例");
+      setText("bootDesc", "可以直接进入管理页，也可以在下方选择另一个目录重新安装或切换客户端。");
+      setText("statePill", "已找到客户端");
+      $("statePill").style.background = "var(--green-soft)";
+      $("statePill").style.color = "#15803d";
+      $("enterBtn").classList.remove("hidden");
+      if (!state.installing) {
+        showSuccess("已检测到客户端：" + data.client);
+      }
+    } else {
+      setText("bootTitle", "还没有可用的客户端实例");
+      setText("bootDesc", "选择一个安装目录，更新器会克隆 SweetPotatoClient，并写入客户端、Git、Java 三套路径变量。安装完成后会自动进入管理页。");
+      $("enterBtn").classList.add("hidden");
+    }
+
+    const task = data.task;
+    const taskMatches = task
+      && (!state.installing || (task.action === state.action
+        && (!state.startedAt || String(task.startedAt || "") >= state.startedAt)));
+    if (task && taskMatches) {
+      const running = Boolean(task.running);
+      state.taskRunning = running;
+      $("progressWrap").style.display = running || state.installing ? "block" : "none";
+      $("log").style.display = running || state.installing ? "block" : "none";
+      const percent = Number(task.progress || 0);
+      $("barFill").style.width = percent + "%";
+      $("percent").textContent = percent + "%";
+      setText("phase", task.phase || (running ? "执行中..." : (task.message || "完成")));
+      const lines = task.log || [];
+      const logText = lines.length ? lines.join("\n") : "等待日志...";
+      if ($("log").textContent !== logText) {
+        $("log").textContent = logText;
+        $("log").scrollTop = $("log").scrollHeight;
+      }
+      if (state.installing && !running) {
+        state.installing = false;
+        state.taskRunning = false;
+        $("installBtn").disabled = false;
+        $("selectBtn").disabled = false;
+        if (task.ok) {
+          setText("statePill", "安装完成");
+          showSuccess("安装成功，正在进入管理页...");
+          setTimeout(() => location.replace("/"), 900);
+        } else {
+          setText("statePill", "安装失败");
+          showError(task.message || "请查看日志。");
+        }
+      }
+    } else {
+      $("progressWrap").style.display = state.installing ? "block" : "none";
+      $("log").style.display = state.installing ? "block" : "none";
+    }
+  }
+
+  async function refresh() {
+    try {
+      const data = await api("/api/overview");
+      render(data);
+    } catch (error) {
+      showError(error.message);
+    }
+  }
+
+  async function startAction(action) {
+    const path = $("installPath").value.trim();
+    if (!path) {
+      showError("请先选择安装目录。");
+      return;
+    }
+    if (state.taskRunning) {
+      showError("已有任务正在执行，请稍候。");
+      return;
+    }
+    showError("");
+    showSuccess("");
+    state.installing = true;
+    state.action = action;
+    state.startedAt = new Date().toISOString();
+    $("installBtn").disabled = true;
+    $("selectBtn").disabled = true;
+    setText("statePill", action === "install" ? "正在安装" : "正在校验");
+    $("progressWrap").style.display = "block";
+    $("log").style.display = "block";
+    $("barFill").style.width = "0%";
+    $("percent").textContent = "0%";
+    setText("phase", "准备任务...");
+    try {
+      await api("/api/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, path })
+      });
+      await refresh();
+    } catch (error) {
+      state.installing = false;
+      $("installBtn").disabled = false;
+      $("selectBtn").disabled = false;
+      setText("statePill", "等待安装");
+      showError(error.message);
+    }
+  }
+
+  $("installPath").addEventListener("input", updateTarget);
+  $("installPath").addEventListener("keydown", event => {
+    if (event.key === "Enter") $("installBtn").click();
+  });
+  $("installBtn").addEventListener("click", () => startAction("install"));
+  $("selectBtn").addEventListener("click", () => startAction("select-client"));
+  $("enterBtn").addEventListener("click", () => location.replace("/"));
+
+  refresh();
+  state.timer = setInterval(() => {
+    if (!document.hidden) refresh();
+  }, 1500);
+  window.addEventListener("beforeunload", () => clearInterval(state.timer));
+})();
+</script>
+</body>
+</html>

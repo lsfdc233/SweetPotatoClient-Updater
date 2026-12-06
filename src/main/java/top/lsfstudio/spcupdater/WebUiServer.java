@@ -158,32 +158,53 @@ public final class WebUiServer implements AutoCloseable {
             return;
         }
         String path = exchange.getRequestURI().getPath();
-        if (path.equals("/") || path.isEmpty()) {
-            path = "/index.html";
+        if (path.equals("/") || path.isEmpty() || path.equals("/index.html")) {
+            if (!hasClient()) {
+                sendRedirect(exchange, "/boot.html");
+                return;
+            }
+            serveResource(exchange, "/webui/index.html", "text/html; charset=utf-8");
+            return;
+        }
+        if (path.equals("/boot.html")) {
+            serveResource(exchange, "/webui/boot.html", "text/html; charset=utf-8");
+            return;
         }
         if (path.equals("/favicon.ico")) {
             exchange.sendResponseHeaders(204, -1);
             exchange.close();
             return;
         }
-        if (!path.equals("/index.html")) {
-            sendText(exchange, 404, "Not Found");
-            return;
-        }
-        try (InputStream input = WebUiServer.class.getResourceAsStream("/webui/index.html")) {
+        sendText(exchange, 404, "Not Found");
+    }
+
+    private boolean hasClient() {
+        Path client = app.clientPath();
+        return client != null && Files.isDirectory(client.resolve(".git"));
+    }
+
+    private void serveResource(HttpExchange exchange, String resource, String contentType) throws IOException {
+        try (InputStream input = WebUiServer.class.getResourceAsStream(resource)) {
             if (input == null) {
                 sendText(exchange, 500, "WebUI resource missing");
                 return;
             }
             byte[] bytes = input.readAllBytes();
             Headers headers = exchange.getResponseHeaders();
-            headers.set("Content-Type", "text/html; charset=utf-8");
+            headers.set("Content-Type", contentType);
             headers.set("Cache-Control", "no-store");
             exchange.sendResponseHeaders(200, bytes.length);
             try (OutputStream output = exchange.getResponseBody()) {
                 output.write(bytes);
             }
         }
+    }
+
+    private void sendRedirect(HttpExchange exchange, String location) throws IOException {
+        exchange.getResponseHeaders().set("Location", location);
+        exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        exchange.sendResponseHeaders(302, -1);
+        exchange.close();
     }
 
     private void handleApi(HttpExchange exchange) throws IOException {
@@ -503,6 +524,7 @@ public final class WebUiServer implements AutoCloseable {
         field(json, "envClientUser", userEnv.getOrDefault("SweetPotatoClient_PATH", ""));
         field(json, "envGitUser", userEnv.getOrDefault("SweetPotatoClient_Git_PATH", ""));
         field(json, "envJavaUser", userEnv.getOrDefault("SweetPotatoClient_Java_PATH", ""));
+        field(json, "suggestedInstallPath", suggestedInstallPath(userEnv.get("SweetPotatoClient_PATH")));
         field(json, "lastError", lastError.get());
         field(json, "server", "http://127.0.0.1:" + port);
 
@@ -713,6 +735,26 @@ public final class WebUiServer implements AutoCloseable {
     private static String env(String name) {
         String value = System.getenv(name);
         return value == null ? "" : value;
+    }
+
+    private String suggestedInstallPath(String configuredClient) {
+        Path client = app.clientPath();
+        if (client != null && client.getParent() != null) {
+            return client.getParent().toString();
+        }
+        if (configuredClient != null && !configuredClient.isBlank()) {
+            try {
+                Path path = Path.of(configuredClient.trim().replace("\"", ""));
+                if (path.getFileName() != null
+                        && path.getFileName().toString().equalsIgnoreCase("SweetPotatoClient")
+                        && path.getParent() != null) {
+                    return path.getParent().toString();
+                }
+            } catch (Exception ignored) {
+                // 变量路径非法
+            }
+        }
+        return "";
     }
 
     /** 读取 HKCU\\Environment，避免 WebUI 显示当前进程继承到的旧变量。 */

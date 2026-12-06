@@ -120,15 +120,60 @@ public final class Main {
         Ui.println("  made by " + UpdaterInfo.AUTHOR);
         Ui.println();
         Ui.println("  正在检查客户端文件......");
-        client = resolveClientPath();
-        pcl = new PclConfig(client);
+        client = resolveClientPathForWebUi();
+        pcl = client == null ? null : new PclConfig(client);
         removeStaleOldExe();
+        if (client == null) {
+            Ui.println("  未检测到客户端，WebUI 将打开安装页。");
+        }
         try (WebUiServer server = new WebUiServer(this, openBrowser)) {
             server.startAndWait();
         } catch (Exception e) {
             Ui.println(Ui.red("  WebUI 启动失败：" + e.getMessage()));
             Ui.pause("按 Enter 退出...");
         }
+    }
+
+    /**
+     * WebUI 启动时不能像 TUI 那样停下等待输入：
+     * 找到就用，找不到返回 null，由 boot 安装页处理。
+     */
+    private Path resolveClientPathForWebUi() {
+        if (explicitClient != null) {
+            Path explicit = explicitClient.toAbsolutePath().normalize();
+            if (isUsableClient(explicit)) {
+                writeClientEnvironment(explicit);
+                return explicit;
+            }
+            Ui.println(Ui.yellow("  --client 指定的目录不是有效客户端：" + explicit));
+        }
+
+        Path envClient = null;
+        String envPath = System.getenv("SweetPotatoClient_PATH");
+        if (envPath == null || envPath.isBlank()) {
+            envPath = queryUserEnvironment("SweetPotatoClient_PATH");
+        }
+        if (envPath != null && !envPath.isBlank()) {
+            Path fromEnv = Path.of(envPath).toAbsolutePath().normalize();
+            if (Files.isDirectory(fromEnv) && isUsableClient(fromEnv)) {
+                envClient = fromEnv;
+            } else {
+                Ui.println(Ui.yellow("  环境变量 SweetPotatoClient_PATH 无效：" + fromEnv));
+            }
+        }
+
+        Path self = Launcher.selfExe();
+        Path[] candidates = { self == null ? null : self.getParent(), Path.of("").toAbsolutePath() };
+        for (Path candidate : candidates) {
+            if (candidate != null && isUsableClient(candidate)) {
+                Path local = candidate.toAbsolutePath().normalize();
+                if (envClient == null || !isSameDirectory(envClient, local)) {
+                    writeClientEnvironment(local);
+                }
+                return local;
+            }
+        }
+        return envClient;
     }
 
     public Path clientPath() {
