@@ -1,7 +1,7 @@
-.gradle/
-build/
-out/
-.idea/
-*.iml
-/dist/
-*.log
+bin/
+obj/
+dist/
+publish/
+.vs/
+*.user
+*.suo

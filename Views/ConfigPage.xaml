@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="SweetPotatoManager.Views.ConfigPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    NavigationCacheMode="Required">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="26,18,26,30" Spacing="14">
+            <TextBlock Text="配置" FontSize="28" FontWeight="SemiBold"/>
+            <TextBlock Text="PCL 配置文件锁定状态"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <Border Padding="18" CornerRadius="14"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Spacing="7">
+                    <TextBlock x:Name="ConfigPathText" Text="配置文件：-" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="ConfigStateText" Text="状态：-" FontSize="12"/>
+                    <TextBlock x:Name="ConfigExistsText" Text="PCL 存在：-" FontSize="12"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="解锁配置" Click="UnlockClicked"/>
+                <Button Content="回锁配置" Style="{StaticResource AccentButtonStyle}" Click="LockClicked"/>
+            </StackPanel>
+            <InfoBar IsOpen="True" IsClosable="False" Severity="Informational"
+                     Title="自动回锁"
+                     Message="客户端更新前自动解锁 PCL 配置；更新完成或失败后自动回锁为只读。"/>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

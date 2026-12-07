@@ -1,46 +1,93 @@
-# Native build
+# SweetPotatoClient-Manager
 
-本目录是 SweetPotatoClient-Manager 的 Compose Desktop 原生重构版本。
+SweetPotatoClient 的 Windows 原生 Manager，使用 **WinUI 3 / Windows App SDK / C#/.NET**。
 
-## 技术栈
+Java + Compose + Miuix 版本已从主分支移除，保留在 Git 历史中，可随时回滚。
 
-- JDK 21
-- Kotlin 2.5.0
-- Compose Multiplatform 1.13.0
-- Miuix 0.9.4
-- Gradle 9.6
+## 运行要求
 
-## 开发运行
+- Windows 10 1809 或更高版本，x64
+- [Windows App Runtime 1.8 x64](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)
+- 不需要单独安装 .NET：项目使用 .NET self-contained 发布
+- 全新安装客户端需要客户端内置 Git 或系统 Git
 
-```powershell
-.\gradlew.bat run
-```
-
-## 打包
+## 构建
 
 ```powershell
-.\gradlew.bat dist
+dotnet build -c Release -r win-x64
 ```
 
-产物：
+运行：
 
-- `..\SweetPotatoClient-Manager.exe`：单文件 exe，直接替换旧版
-- `dist\SweetPotatoClient-Manager-v0.1.0-01001.exe`：Release 副本
+```powershell
+.\bin\Release\net10.0-windows10.0.19041.0\win-x64\SweetPotatoClient-Manager.exe
+```
 
-exe 使用现有单文件启动器嵌入 fat jar、精简 JRE 和 MinGit；
-新 Manager 不再启动 WebUI、HTTP 服务或浏览器。
+发布多文件目录：
 
-## 当前功能
+```powershell
+.\publish.ps1
+```
 
-- 原生 Miuix 界面：总览、客户端、更新器、配置、路径、运行日志
-- 客户端 Git 状态、检查更新、更新预览和二次确认
-- options.txt 更新前备份、更新后强制恢复
-- PCL 配置解锁/回锁
-- Manager Release 检查、下载、SHA-256 校验和热替换
-- SweetPotatoClient_PlayerName、官方 Mojang 皮肤头像、欢迎语
-- Git 内置身份使用玩家名
-- 安装/选择已有客户端、写入用户环境变量
+输出：
 
-## 注意
+```text
+dist\SweetPotatoClient-Manager\
+```
 
-当前构建直接替换旧 WebUI 版本，不再生成 `update.exe` 兼容副本。
+生成可用于 Manager 自更新的 zip：
+
+```powershell
+.\publish.ps1 -Zip
+```
+
+## 实测
+
+- 发布体积：**114.23 MB / 234 个文件**
+- 启动：**约 1.7–2.3 秒**
+- 形态：多文件目录，不是单文件 exe
+- UI：WinUI 3 NavigationView、Fluent、Mica、原生 ContentDialog/InfoBar/ProgressBar
+- 部署：Windows App SDK 框架依赖 + .NET 自包含
+
+## 功能
+
+- 原生导航：总览、客户端、更新器、配置、路径、运行日志、安装页
+- 玩家名 `SweetPotatoClient_PlayerName`
+- Mojang 官方皮肤头像
+- 客户端路径、Git 分支/提交/上游状态
+- 客户端更新预览、二次确认、进度与日志
+- Git pull / 强制同步
+- `options.txt` 更新前备份、更新后恢复
+- PCL 配置自动解锁/回锁
+- 选择已有客户端、安装客户端、写入用户环境变量
+- Manager Release 检查
+- WinUI 目录 zip 下载与替换助手
+- 完整日志写入 `%LOCALAPPDATA%\SweetPotatoClient-Manager\manager.log`
+
+## 更新方式
+
+WinUI 版本是目录发布，Manager 自更新要求 Release 提供：
+
+```text
+SweetPotatoClient-Manager-<tag>.zip
+  └─ SweetPotatoClient-Manager.exe
+  └─ ...其余运行文件
+```
+
+zip 根目录必须直接包含 exe。当前旧 Release 是单文件 exe，因此自更新按钮会在没有 WinUI zip 资产时禁用。
+
+## 已知限制
+
+- 尚未内置 MinGit；全新安装依赖系统 Git
+- 尚未做代码签名
+- 尚未在全新空目录完成安装 clone 回归
+- Windows App Runtime 1.8 是外部依赖
+
+## 回滚
+
+Java/Compose 版本仍在 Git 历史中：
+
+```powershell
+git log --oneline
+git revert <winui-commit>
+```

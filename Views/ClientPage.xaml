@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="SweetPotatoManager.Views.ClientPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    NavigationCacheMode="Required">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="26,18,26,30" Spacing="14">
+            <TextBlock Text="客户端" FontSize="28" FontWeight="SemiBold"/>
+            <TextBlock Text="SweetPotatoClient 仓库、更新与 options.txt 保护"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+
+            <ProgressBar x:Name="Progress" Minimum="0" Maximum="100" Visibility="Collapsed"/>
+            <TextBlock x:Name="PhaseText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+
+            <Border Padding="18" CornerRadius="14"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Spacing="7">
+                    <TextBlock x:Name="PathText" Text="-" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="BranchText" Text="-" FontSize="12"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock x:Name="HeadText" Text="-" FontSize="12"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock x:Name="UpstreamText" Text="-" FontSize="12"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock x:Name="SyncText" Text="-" FontSize="12"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock Text="本地改动：未扫描工作区（避免阻塞）" FontSize="12"
+                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                </StackPanel>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="刷新" Click="RefreshClicked"/>
+                <Button Content="检查更新" Click="CheckClicked"/>
+                <Button Content="开始更新" Style="{StaticResource AccentButtonStyle}" Click="UpdateClicked"/>
+                <Button Content="强制同步" Click="ForceClicked"/>
+            </StackPanel>
+
+            <InfoBar IsOpen="True" IsClosable="False" Severity="Informational"
+                     Title="options.txt 保护"
+                     Message="更新前备份客户端根目录 options.txt；更新结束（成功或失败）后用备份覆盖恢复。PCL 配置会自动解锁并在完成后回锁。"/>
+
+            <TextBlock Text="最近日志" FontSize="14" FontWeight="SemiBold" Margin="0,6,0,0"/>
+            <Border Padding="14" CornerRadius="12"
+                    Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="LogText" Text="等待操作..."
+                               FontFamily="Cascadia Mono" FontSize="11"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap"/>
+                </ScrollViewer>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>
