@@ -78,13 +78,32 @@ public sealed partial class ClientPage : Page
 
     private async void UpdateClicked(object sender, RoutedEventArgs e)
     {
-        if (!await UiHelpers.ConfirmAsync(XamlRoot, "确认更新客户端",
-                "更新会丢弃与上游冲突的本地改动；options.txt 会用备份恢复，PCL 配置会重新回锁。\n\n确认开始？",
-                "开始更新"))
+        try
         {
-            return;
+            var preview = _context.LastPreview;
+            if (preview == null || preview.Behind == 0)
+            {
+                preview = await _context.CheckClientAsync();
+            }
+            if (preview.Behind <= 0)
+            {
+                await UiHelpers.ShowAsync(XamlRoot, "已是最新", "当前没有新的上游提交，不需要更新。");
+                return;
+            }
+
+            if (!await UiHelpers.ConfirmAsync(XamlRoot, "确认更新客户端",
+                    $"发现 {preview.Behind} 个新提交。\n\n{preview.CommitLog}\n\n" +
+                    "更新会丢弃与上游冲突的本地改动；options.txt 会用备份恢复，PCL 配置会重新回锁。\n\n确认开始？",
+                    "开始更新"))
+            {
+                return;
+            }
+            await _context.UpdateClientAsync(false);
         }
-        await _context.UpdateClientAsync(false);
+        catch (Exception ex)
+        {
+            await UiHelpers.ShowAsync(XamlRoot, "更新失败", ex.Message);
+        }
     }
 
     private async void ForceClicked(object sender, RoutedEventArgs e)
