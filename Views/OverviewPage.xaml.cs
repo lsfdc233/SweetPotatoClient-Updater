@@ -54,20 +54,25 @@ public sealed partial class OverviewPage : Page
 
         ClientStatus.Text = string.IsNullOrWhiteSpace(client.Path) ? "未安装" : client.Loading ? "读取中" : "已就绪";
         ClientPath.Text = string.IsNullOrWhiteSpace(client.Path) ? "-" : client.Path;
-        GitStatus.Text = client.Path.Length > 0 ? (client.Branch == "-" ? "不可用" : "已连接") : "未连接";
-        GitBranch.Text = client.Upstream;
-        BehindText.Text = client.Behind > 0 ? $"{client.Behind} 个" : client.Path.Length > 0 ? "已最新" : "-";
+        GitStatus.Text = ShortHash(client.LocalVersion);
+        GitBranch.Text = string.IsNullOrWhiteSpace(client.LatestVersion) ? "待检查更新" : "最新 " + ShortHash(client.LatestVersion);
+        BehindText.Text = string.IsNullOrWhiteSpace(client.LatestVersion)
+            ? "待检查"
+            : client.Behind > 0 ? $"{client.Behind} 个" : "已最新";
         ManagerVersion.Text = AppInfo.Version;
         ClientSummary.Text = string.IsNullOrWhiteSpace(client.Path)
             ? "没有客户端"
-            : $"{client.Branch} · {client.Head}  {UiHelpers.Shorten(client.Subject, 44)}";
+            : $"version.txt · {ShortHash(client.LocalVersion)}";
         ClientDetails.Text = string.IsNullOrWhiteSpace(client.Path)
             ? "尚未找到客户端。"
-            : $"路径：{client.Path}\n本地改动：未扫描工作区\n上游：{client.Upstream}";
+            : $"路径：{client.Path}\n本地提交：{ShortHash(client.LocalVersion)}\n远程最新：{ShortHash(client.LatestVersion)}\nPCL：{(client.PclReadOnly ? "只读锁定" : "已解锁")}";
         ManagerDetails.Text = string.IsNullOrWhiteSpace(state.Manager.LatestTag)
             ? $"当前 {state.Manager.CurrentVersion}，尚未检查 Release。"
             : $"当前 {state.Manager.CurrentVersion}\n云端 {state.Manager.LatestTag}\n{state.Manager.Error}";
     }
+
+    private static string ShortHash(string hash) =>
+        string.IsNullOrWhiteSpace(hash) ? "-" : hash[..Math.Min(8, hash.Length)];
 
     private async void RefreshClicked(object sender, RoutedEventArgs e)
     {
@@ -81,8 +86,8 @@ public sealed partial class OverviewPage : Page
             var preview = await _context.CheckClientAsync();
             await UiHelpers.ShowAsync(XamlRoot, "客户端更新检查",
                 preview.Behind > 0
-                    ? $"上游有 {preview.Behind} 个新提交。\n\n{preview.CommitLog}"
-                    : "当前已与上游同步，没有新提交。");
+                    ? $"发现 {preview.Behind} 个新提交。\n\n{preview.FormatForDisplay()}"
+                    : "当前已与最新提交同步，没有新提交。");
         }
         catch (Exception ex)
         {

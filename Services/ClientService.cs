@@ -1,8 +1,10 @@
+using System.Text;
+
 namespace SweetPotatoManager.Services;
 
 public sealed class ClientService
 {
-    public event Action<string>? Log;
+    private readonly RepositoryService _repository = new();
 
     public ClientSnapshot Snapshot(string? clientPath)
     {
@@ -13,22 +15,13 @@ public sealed class ClientService
 
         try
         {
-            var branch = GitService.Branch(clientPath);
-            var head = GitService.Head(clientPath);
-            var subject = GitService.Subject(clientPath);
-            var upstream = GitService.Upstream(clientPath);
-            var (ahead, behind) = GitService.AheadBehind(clientPath, upstream);
+            var version = AppEnvironment.ReadVersion(clientPath);
             var pcl = new PclService(clientPath);
             return new ClientSnapshot
             {
                 Path = clientPath,
-                Exists = true,
-                Branch = string.IsNullOrWhiteSpace(branch) ? "-" : branch,
-                Head = string.IsNullOrWhiteSpace(head) ? "-" : head,
-                Subject = subject,
-                Upstream = string.IsNullOrWhiteSpace(upstream) ? "-" : upstream,
-                Ahead = ahead,
-                Behind = behind,
+                Exists = Directory.Exists(clientPath),
+                LocalVersion = version,
                 PclExists = pcl.Exists,
                 PclReadOnly = pcl.IsReadOnly,
             };
@@ -39,31 +32,21 @@ public sealed class ClientService
         }
     }
 
-    public UpdatePreview Preview(string clientPath)
+    public async Task<UpdatePreview> PreviewAsync(string clientPath, CancellationToken ct = default)
     {
-        var fetch = GitService.Fetch(clientPath);
-        if (!fetch.Ok) Log?.Invoke("git fetch 失败：" + fetch.Output);
-        var upstream = GitService.Upstream(clientPath);
-        var (_, behind) = GitService.AheadBehind(clientPath, upstream);
-        return new UpdatePreview
-        {
-            ClientPath = clientPath,
-            Upstream = upstream,
-            Behind = behind,
-            CommitLog = GitService.IncomingLog(clientPath, upstream),
-            IncomingPaths = GitService.IncomingPaths(clientPath, upstream),
-        };
+        return await _repository.CompareAsync(clientPath, ct);
     }
 
-    public bool Update(
+    public async Task<bool> UpdateAsync(
         string clientPath,
+        UpdatePreview preview,
         Action<string> log,
-        Action<int, string> progress)
+        Action<int, string> progress,
+        CancellationToken ct = default)
     {
-        var upstream = GitService.Upstream(clientPath);
-        if (string.IsNullOrWhiteSpace(upstream))
+        if (string.IsNullOrWhiteSpace(preview.LatestVersion) || preview.Behind <= 0)
         {
-            log("未找到上游分支，无法更新。");
+            log("没有需要更新的提交。");
             return false;
         }
 
@@ -81,65 +64,55 @@ public sealed class ClientService
         }
 
         var pcl = new PclService(clientPath);
-        var pulled = false;
         try
         {
-            GitService.EnsureIdentity(clientPath);
             pcl.Unlock();
-            progress(20, "检查冲突");
-            var incoming = GitService.IncomingPaths(clientPath, upstream);
-            var status = GitService.Status(clientPath);
-            foreach (var line in status)
+            var operations = preview.Operations
+                .Where(o => !string.Equals(o.Path, "options.txt", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (operations.Count == 0)
             {
-                var path = ExtractStatusPath(line);
-                if (string.IsNullOrWhiteSpace(path)) continue;
-                if (incoming.Any(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase)))
-                {
-                    GitService.RestorePathToHead(clientPath, path);
-                    log("已丢弃本地冲突：" + path);
-                }
-            }
-
-            // options.txt 永远先恢复到当前版本，更新完成后统一用备份覆盖。
-            if (GitService.IsTracked(clientPath, "options.txt"))
-            {
-                GitService.RestorePathToHead(clientPath, "options.txt");
-            }
-            else
-            {
-                try
-                {
-                    var options = Path.Combine(clientPath, "options.txt");
-                    if (File.Exists(options)) File.Delete(options);
-                }
-                catch
-                {
-                    // pull 会给出真实错误
-                }
-            }
-
-            progress(45, "拉取更新");
-            var pull = GitService.Run(clientPath, "-c", "pull.rebase=false", "pull", "--no-rebase", "--no-edit");
-            if (!pull.Ok)
-            {
-                log("git pull 失败，尝试恢复 mods 后重试...");
-                RecoverMods(clientPath, upstream, log);
-                pull = GitService.Run(clientPath, "-c", "pull.rebase=false", "pull", "--no-rebase", "--no-edit");
-            }
-            if (!pull.Ok)
-            {
-                log("更新失败：");
-                log(pull.Output.Length > 4000 ? pull.Output[..4000] : pull.Output);
+                log("提交没有可应用的文件变更。");
                 return false;
             }
 
-            pulled = true;
-            progress(90, "恢复 options.txt");
+            var total = operations.Count;
+            var index = 0;
+            foreach (var operation in operations)
+            {
+                ct.ThrowIfCancellationRequested();
+                index++;
+                progress(10 + (int)(80.0 * index / total), "应用 " + operation.Path);
+                switch (operation.Kind)
+                {
+                    case FileChangeKind.Deleted:
+                        DeleteTarget(clientPath, operation.Path);
+                        log("删除：" + operation.Path);
+                        break;
+                    case FileChangeKind.Renamed:
+                        if (!string.IsNullOrWhiteSpace(operation.OldPath))
+                        {
+                            DeleteTarget(clientPath, operation.OldPath);
+                            log("删除旧路径：" + operation.OldPath);
+                        }
+                        await DownloadFileAsync(clientPath, operation.Path, preview.LatestVersion, ct);
+                        log("重命名/写入：" + operation.Path);
+                        break;
+                    default:
+                        await DownloadFileAsync(clientPath, operation.Path, preview.LatestVersion, ct);
+                        log("写入：" + operation.Path);
+                        break;
+                }
+            }
+
+            AppEnvironment.WriteVersion(clientPath, preview.LatestVersion);
+            progress(95, "写入 version.txt");
+            log("已更新到 " + preview.LatestVersion);
             return true;
         }
         catch (Exception e)
         {
-            log("更新异常：" + e.Message);
+            log("更新失败：" + e.Message);
             return false;
         }
         finally
@@ -147,87 +120,39 @@ public sealed class ClientService
             if (optionsBackup)
             {
                 if (OptionsBackupService.RestorePending(clientPath)) log("已用备份覆盖 options.txt");
-                else log("options.txt 恢复失败，备份保留，下次启动重试。");
+                else log("options.txt 恢复失败，备份保留。");
             }
             pcl.Relock();
-            progress(pulled ? 100 : 0, pulled ? "更新完成" : "更新未完成");
+            progress(100, "更新完成");
         }
     }
 
-    private static string ExtractStatusPath(string line)
+    private async Task DownloadFileAsync(string clientPath, string relative, string hash, CancellationToken ct)
     {
-        if (line.Length < 4) return "";
-        var path = line[3..].Trim();
-        var arrow = path.IndexOf(" -> ", StringComparison.Ordinal);
-        if (arrow >= 0) path = path[(arrow + 4)..];
-        return path.Trim('"');
+        var target = ResolveSafePath(clientPath, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(target) ?? clientPath);
+        await _repository.DownloadRawAsync(relative, hash, target, ct);
     }
 
-    private static void RecoverMods(string clientPath, string upstream, Action<string> log)
+    private static void DeleteTarget(string clientPath, string relative)
     {
-        GitService.Run(clientPath, "merge", "--abort");
-        var fetch = GitService.Run(clientPath, "fetch", "--prune");
-        if (!fetch.Ok) return;
-        if (!Directory.Exists(Path.Combine(clientPath, "mods"))) return;
-        var checkout = GitService.Run(clientPath, "checkout", upstream, "--", "mods");
-        if (!checkout.Ok)
+        if (string.IsNullOrWhiteSpace(relative)) return;
+        var target = ResolveSafePath(clientPath, relative);
+        if (File.Exists(target)) File.Delete(target);
+        var directory = Path.GetDirectoryName(target);
+        if (directory != null && Directory.Exists(directory) &&
+            !Directory.EnumerateFileSystemEntries(directory).Any() &&
+            !string.Equals(directory, clientPath, StringComparison.OrdinalIgnoreCase))
         {
-            log("恢复 mods 失败：" + checkout.Output);
-            return;
-        }
-        var staged = GitService.Run(clientPath, "status", "--porcelain", "--", "mods");
-        if (staged.Ok && !string.IsNullOrWhiteSpace(staged.Output))
-        {
-            GitService.Run(clientPath, "commit", "-m", "同步 mods 到上游版本", "--", "mods");
+            try { Directory.Delete(directory); } catch { }
         }
     }
 
-    public bool ForceSync(string clientPath, Action<string> log, Action<int, string> progress)
-    {
-        var upstream = GitService.Upstream(clientPath);
-        if (string.IsNullOrWhiteSpace(upstream))
-        {
-            log("未找到上游分支。");
-            return false;
-        }
-
-        var backup = false;
-        var pcl = new PclService(clientPath);
-        try
-        {
-            backup = OptionsBackupService.Create(clientPath);
-            progress(20, "fetch");
-            pcl.Unlock();
-            var fetch = GitService.Fetch(clientPath);
-            if (!fetch.Ok)
-            {
-                log("fetch 失败：" + fetch.Output);
-                return false;
-            }
-            progress(60, "reset --hard");
-            var reset = GitService.Run(clientPath, "reset", "--hard", upstream);
-            if (!reset.Ok)
-            {
-                log("reset 失败：" + reset.Output);
-                return false;
-            }
-            GitService.Run(clientPath, "clean", "-fd");
-            log("已强制同步到 " + upstream);
-            return true;
-        }
-        finally
-        {
-            if (backup)
-            {
-                if (OptionsBackupService.RestorePending(clientPath)) log("已恢复 options.txt");
-                else log("options.txt 恢复失败，已保留备份。");
-            }
-            pcl.Relock();
-            progress(100, "强制同步完成");
-        }
-    }
-
-    public bool Install(string target, Action<string> log)
+    public async Task<bool> InstallAsync(
+        string target,
+        Action<string> log,
+        Action<int, string> progress,
+        CancellationToken ct = default)
     {
         try
         {
@@ -236,32 +161,25 @@ public sealed class ClientService
                 log("目标目录不是空目录：" + target);
                 return false;
             }
-            Directory.CreateDirectory(Path.GetDirectoryName(target) ?? target);
-            var git = AppEnvironment.GitExecutable("");
-            var result = new CommandResult();
-            var info = new System.Diagnostics.ProcessStartInfo
+            progress(5, "获取最新提交");
+            var hash = await _repository.GetLatestHashAsync("main", ct);
+            if (string.IsNullOrWhiteSpace(hash))
             {
-                FileName = git,
-                WorkingDirectory = Path.GetDirectoryName(target) ?? target,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-            };
-            info.ArgumentList.Add("clone");
-            info.ArgumentList.Add(AppInfo.ClientRepo);
-            info.ArgumentList.Add(target);
-            using var process = System.Diagnostics.Process.Start(info);
-            if (process == null)
-            {
-                log("无法启动 Git。");
+                log("无法获取仓库最新提交。");
                 return false;
             }
-            var output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
-            process.WaitForExit();
-            log(output.Trim());
-            if (process.ExitCode != 0) return false;
-            AppEnvironment.WriteClientEnvironment(target);
+            log("最新提交：" + hash);
+            progress(10, "下载客户端归档");
+            var downloadProgress = new Progress<(long Done, long Total)>(p =>
+            {
+                var percent = p.Total > 0 ? (int)(p.Done * 100 / p.Total) : 0;
+                progress(10 + Math.Min(75, percent * 75 / 100), "下载客户端归档");
+            });
+            await _repository.InstallArchiveAsync(target, hash, downloadProgress, ct);
+            progress(95, "写入 version.txt");
+            AppEnvironment.WriteVersion(target, hash);
+            AppEnvironment.SaveClientPath(target);
+            log("客户端安装完成：" + target);
             return true;
         }
         catch (Exception e)
@@ -278,8 +196,21 @@ public sealed class ClientService
             log("该目录不是有效的 SweetPotatoClient 客户端。");
             return false;
         }
-        AppEnvironment.WriteClientEnvironment(clientPath);
+        AppEnvironment.SaveClientPath(clientPath);
         log("已选择客户端：" + clientPath);
         return true;
+    }
+
+    private static string ResolveSafePath(string clientPath, string relative)
+    {
+        var normalized = relative.Replace('/', Path.DirectorySeparatorChar);
+        var full = Path.GetFullPath(Path.Combine(clientPath, normalized));
+        var root = Path.GetFullPath(clientPath);
+        if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(full, root, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new IOException("仓库路径越界：" + relative);
+        }
+        return full;
     }
 }

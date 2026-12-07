@@ -16,7 +16,6 @@ public sealed class ManagerContext
     public ManagerContext(DispatcherQueue dispatcher)
     {
         _dispatcher = dispatcher;
-        _clientService.Log += AddLog;
         State.PropertyChanged += (_, _) => StateChanged?.Invoke();
     }
 
@@ -37,18 +36,25 @@ public sealed class ManagerContext
 
     public async Task InitializeAsync(string? explicitClient)
     {
-        State.PlayerName = PlayerService.PlayerName;
-        var client = AppEnvironment.ResolveClient(explicitClient);
-        State.ClientPath = client ?? "";
+        var config = await Task.Run(() => ConfigStore.Current);
+        State.PlayerName = config.PlayerName;
+        var configClient = config.ClientPath;
+        var client = AppEnvironment.ResolveClient(explicitClient ?? configClient);
         if (!string.IsNullOrWhiteSpace(client))
         {
-            OptionsBackupService.RestorePending(client);
+            await Task.Run(() => LegacyMigrator.MigrateClient(client));
+            AppEnvironment.SaveClientPath(client);
         }
+        State.ClientPath = client ?? "";
 
         await LoadAvatarAsync();
         await RefreshClientAsync();
+        AddLog("配置文件：" + ConfigStore.ConfigFile);
         AddLog("客户端：" + (string.IsNullOrWhiteSpace(client) ? "未找到" : client));
-        AddLog("Git：" + AppEnvironment.GitExecutable(client ?? ""));
+        if (!string.IsNullOrWhiteSpace(client))
+        {
+            AddLog("version.txt：" + AppEnvironment.ReadVersion(client));
+        }
     }
 
     public async Task LoadAvatarAsync()
@@ -67,10 +73,25 @@ public sealed class ManagerContext
             return;
         }
         State.Busy = true;
-        State.Phase = "读取客户端状态";
+        State.Phase = "读取客户端";
         try
         {
+            var previous = State.Client;
             var snapshot = await Task.Run(() => _clientService.Snapshot(path));
+            if (string.Equals(previous.Path, path, StringComparison.OrdinalIgnoreCase))
+            {
+                snapshot = new ClientSnapshot
+                {
+                    Path = snapshot.Path,
+                    Exists = snapshot.Exists,
+                    LocalVersion = snapshot.LocalVersion,
+                    LatestVersion = previous.LatestVersion,
+                    Behind = previous.Behind,
+                    PclExists = snapshot.PclExists,
+                    PclReadOnly = snapshot.PclReadOnly,
+                    Error = snapshot.Error,
+                };
+            }
             State.Client = snapshot;
             if (!string.IsNullOrWhiteSpace(snapshot.Error)) AddLog(snapshot.Error);
         }
@@ -90,10 +111,20 @@ public sealed class ManagerContext
         State.Progress = 5;
         try
         {
-            var preview = await Task.Run(() => _clientService.Preview(path));
+            var preview = await _clientService.PreviewAsync(path);
             LastPreview = preview;
-            AddLog($"检查更新：上游有 {preview.Behind} 个提交");
-            await RefreshClientAsync();
+            State.Client = new ClientSnapshot
+            {
+                Path = path,
+                Exists = true,
+                LocalVersion = preview.LocalVersion,
+                LatestVersion = preview.LatestVersion,
+                Behind = preview.Behind,
+                PclExists = State.Client.PclExists,
+                PclReadOnly = State.Client.PclReadOnly,
+                Error = preview.Error,
+            };
+            AddLog($"检查更新：本地 {preview.LocalVersion[..Math.Min(8, preview.LocalVersion.Length)]}，最新 {preview.LatestVersion[..Math.Min(8, preview.LatestVersion.Length)]}，落后 {preview.Behind} 个提交");
             return preview;
         }
         finally
@@ -104,24 +135,17 @@ public sealed class ManagerContext
         }
     }
 
-    public async Task<bool> UpdateClientAsync(bool force)
+    public async Task<bool> UpdateClientAsync(UpdatePreview preview)
     {
         var path = State.ClientPath;
         if (string.IsNullOrWhiteSpace(path)) return false;
         State.Busy = true;
         State.Progress = 0;
-        State.Phase = force ? "强制同步" : "更新客户端";
+        State.Phase = "更新客户端";
         var ok = false;
         try
         {
-            ok = await Task.Run(() =>
-            {
-                if (force)
-                {
-                    return _clientService.ForceSync(path, AddLog, Progress);
-                }
-                return _clientService.Update(path, AddLog, Progress);
-            });
+            ok = await _clientService.UpdateAsync(path, preview, AddLog, Progress);
             await RefreshClientAsync();
             return ok;
         }
@@ -129,7 +153,7 @@ public sealed class ManagerContext
         {
             State.Busy = false;
             State.Progress = ok ? 100 : 0;
-            State.Phase = ok ? "完成" : "未完成";
+            State.Phase = ok ? "更新完成" : "更新失败";
         }
     }
 
@@ -203,24 +227,26 @@ public sealed class ManagerContext
         }
     }
 
-    public async Task<bool> InstallAsync(string target, Action<string>? log = null)
+    public async Task<bool> InstallAsync(string target)
     {
         State.Busy = true;
         State.Phase = "安装客户端";
+        State.Progress = 0;
+        var ok = false;
         try
         {
-            var ok = await Task.Run(() => _clientService.Install(target, AddLog));
+            ok = await _clientService.InstallAsync(target, AddLog, Progress);
             if (ok)
             {
                 State.ClientPath = target;
                 await RefreshClientAsync();
             }
-            log?.Invoke(ok ? "安装完成" : "安装失败");
             return ok;
         }
         finally
         {
             State.Busy = false;
+            State.Progress = ok ? 100 : 0;
             State.Phase = "就绪";
         }
     }

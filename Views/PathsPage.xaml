@@ -7,16 +7,17 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="26,18,26,30" Spacing="14">
             <TextBlock Text="路径与环境" FontSize="28" FontWeight="SemiBold"/>
-            <TextBlock Text="用户环境变量与客户端位置"
+            <TextBlock Text="Config/config.yaml 与客户端位置"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             <Border Padding="18" CornerRadius="14"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                 <StackPanel Spacing="10">
-                    <TextBlock x:Name="ClientPathText" Text="SweetPotatoClient_PATH：-" FontSize="12" TextWrapping="Wrap"/>
-                    <TextBlock x:Name="GitPathText" Text="SweetPotatoClient_Git_PATH：-" FontSize="12" TextWrapping="Wrap"/>
-                    <TextBlock x:Name="JavaPathText" Text="SweetPotatoClient_Java_PATH：-" FontSize="12" TextWrapping="Wrap"/>
-                    <TextBlock x:Name="PlayerText" Text="SweetPotatoClient_PlayerName：-" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="ClientPathText" Text="客户端目录：-" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="ConfigFileText" Text="配置文件：-" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="VersionText" Text="version.txt：-" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="RepositoryText" Text="仓库：-" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="PlayerText" Text="玩家名：-" FontSize="12" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
             <StackPanel Orientation="Horizontal" Spacing="8">

@@ -71,7 +71,7 @@ public sealed partial class InstallPage : Page
         }
         else
         {
-            await UiHelpers.ShowAsync(XamlRoot, "不是有效客户端", "该目录缺少 SweetPotatoClient 的 .git 或 origin。");
+            await UiHelpers.ShowAsync(XamlRoot, "不是有效客户端", "该目录缺少 version.txt；旧 Git 客户端会在识别后自动迁移。");
         }
     }
 }

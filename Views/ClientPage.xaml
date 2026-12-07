@@ -7,7 +7,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="26,18,26,30" Spacing="14">
             <TextBlock Text="客户端" FontSize="28" FontWeight="SemiBold"/>
-            <TextBlock Text="SweetPotatoClient 仓库、更新与 options.txt 保护"
+            <TextBlock Text="提交比对、文件更新与 options.txt 保护"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
 
             <ProgressBar x:Name="Progress" Minimum="0" Maximum="100" Visibility="Collapsed"/>
@@ -18,16 +18,14 @@
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                 <StackPanel Spacing="7">
                     <TextBlock x:Name="PathText" Text="-" FontSize="12" TextWrapping="Wrap"/>
-                    <TextBlock x:Name="BranchText" Text="-" FontSize="12"
+                    <TextBlock x:Name="LocalVersionText" Text="本地提交：-" FontSize="12"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                    <TextBlock x:Name="HeadText" Text="-" FontSize="12"
+                    <TextBlock x:Name="LatestVersionText" Text="远程最新：-" FontSize="12"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                    <TextBlock x:Name="UpstreamText" Text="-" FontSize="12"
+                    <TextBlock x:Name="BehindText" Text="落后提交：-" FontSize="12"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                    <TextBlock x:Name="SyncText" Text="-" FontSize="12"
+                    <TextBlock x:Name="PclText" Text="PCL 配置：-" FontSize="12"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                    <TextBlock Text="本地改动：未扫描工作区（避免阻塞）" FontSize="12"
-                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
                 </StackPanel>
             </Border>
 
@@ -35,7 +33,6 @@
                 <Button Content="刷新" Click="RefreshClicked"/>
                 <Button Content="检查更新" Click="CheckClicked"/>
                 <Button Content="开始更新" Style="{StaticResource AccentButtonStyle}" Click="UpdateClicked"/>
-                <Button Content="强制同步" Click="ForceClicked"/>
             </StackPanel>
 
             <InfoBar IsOpen="True" IsClosable="False" Severity="Informational"

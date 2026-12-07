@@ -32,8 +32,8 @@
                 </StackPanel>
             </Border>
             <InfoBar IsOpen="True" IsClosable="False" Severity="Informational"
-                     Title="安装需要 Git"
-                     Message="优先使用客户端内置 git；若无，则使用系统 Git。安装后会自动写入 SweetPotatoClient_PATH / _Git_PATH / _Java_PATH 用户变量。"/>
+                     Title="无需 Git"
+                     Message="Manager 通过仓库 API 获取最新提交并下载客户端归档；安装完成后写入 version.txt 并保存客户端目录到 Config/config.yaml。"/>
             <Border Padding="14" CornerRadius="12"
                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">

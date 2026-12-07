@@ -40,14 +40,18 @@ public sealed partial class PathsPage : Page
 
     private void RefreshUi()
     {
+        var config = ConfigStore.Current;
         var client = _context.State.Client;
-        ClientPathText.Text = "SweetPotatoClient_PATH：" + (string.IsNullOrWhiteSpace(client.Path) ? "-" : client.Path);
-        GitPathText.Text = "SweetPotatoClient_Git_PATH：" +
-                           (string.IsNullOrWhiteSpace(client.Path) ? "-" : Path.Combine(client.Path, "git"));
-        JavaPathText.Text = "SweetPotatoClient_Java_PATH：" +
-                            (string.IsNullOrWhiteSpace(client.Path) ? "-" : Path.Combine(client.Path, "jdk-25.0.5.0.3"));
-        PlayerText.Text = "SweetPotatoClient_PlayerName：" +
-                          (string.IsNullOrWhiteSpace(_context.State.PlayerName) ? "未设置" : _context.State.PlayerName);
+        ClientPathText.Text = "客户端目录：" + (string.IsNullOrWhiteSpace(client.Path) ? "未设置" : client.Path);
+        ConfigFileText.Text = "配置文件：" + ConfigStore.ConfigFile;
+        VersionText.Text = "version.txt：" +
+                           (string.IsNullOrWhiteSpace(client.Path)
+                               ? "-"
+                               : AppEnvironment.ReadVersion(client.Path));
+        RepositoryText.Text = "仓库：" + config.Repository + " · " + config.Branch;
+        PlayerText.Text = "玩家名：" + (string.IsNullOrWhiteSpace(_context.State.PlayerName)
+            ? "未设置"
+            : _context.State.PlayerName);
     }
 
     private async void SelectClicked(object sender, RoutedEventArgs e)
@@ -56,16 +60,13 @@ public sealed partial class PathsPage : Page
         if (string.IsNullOrWhiteSpace(folder)) return;
         if (!await _context.SelectAsync(folder))
         {
-            await UiHelpers.ShowAsync(XamlRoot, "不是有效客户端", "该目录缺少 SweetPotatoClient 的 .git 或 origin。");
+            await UiHelpers.ShowAsync(XamlRoot, "不是有效客户端", "该目录缺少 version.txt（或可迁移的旧 .git 客户端）。");
         }
     }
 
     private void InstallClicked(object sender, RoutedEventArgs e)
     {
-        if (AppServices.MainWindow is MainWindow window)
-        {
-            window.ShowInstall();
-        }
+        if (AppServices.MainWindow is MainWindow window) window.ShowInstall();
     }
 
     private void OpenClicked(object sender, RoutedEventArgs e) => _context.OpenClientDirectory();

@@ -8,12 +8,9 @@ public sealed class ClientSnapshot
 {
     public string Path { get; init; } = "";
     public bool Exists { get; init; }
-    public string Branch { get; init; } = "-";
-    public string Head { get; init; } = "-";
-    public string Subject { get; init; } = "";
-    public string Upstream { get; init; } = "-";
+    public string LocalVersion { get; init; } = "";
+    public string LatestVersion { get; init; } = "";
     public int Behind { get; init; }
-    public int Ahead { get; init; }
     public bool PclExists { get; init; }
     public bool PclReadOnly { get; init; }
     public string Error { get; init; } = "";
@@ -32,13 +29,78 @@ public sealed class ManagerSnapshot
     public string Error { get; init; } = "";
 }
 
+public enum FileChangeKind
+{
+    Added,
+    Modified,
+    Deleted,
+    Renamed,
+}
+
+public sealed class FileChangeInfo
+{
+    public string Path { get; init; } = "";
+    public string OldPath { get; init; } = "";
+    public FileChangeKind Kind { get; init; }
+
+    public string Display()
+    {
+        return Kind switch
+        {
+            FileChangeKind.Added => "新增  " + Path,
+            FileChangeKind.Deleted => "删除  " + Path,
+            FileChangeKind.Renamed => $"重命名  {OldPath} -> {Path}",
+            _ => "修改  " + Path,
+        };
+    }
+}
+
+public sealed class CommitInfo
+{
+    public string Sha { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Message { get; init; } = "";
+    public string Author { get; init; } = "";
+    public string Created { get; init; } = "";
+    public IReadOnlyList<FileChangeInfo> Files { get; init; } = Array.Empty<FileChangeInfo>();
+}
+
+public sealed class RepositoryOperation
+{
+    public string Path { get; init; } = "";
+    public string OldPath { get; init; } = "";
+    public FileChangeKind Kind { get; init; }
+}
+
 public sealed class UpdatePreview
 {
     public string ClientPath { get; init; } = "";
-    public string Upstream { get; init; } = "";
-    public string CommitLog { get; init; } = "";
-    public IReadOnlyList<string> IncomingPaths { get; init; } = Array.Empty<string>();
+    public string LocalVersion { get; init; } = "";
+    public string LatestVersion { get; init; } = "";
     public int Behind { get; init; }
+    public IReadOnlyList<CommitInfo> Commits { get; init; } = Array.Empty<CommitInfo>();
+    public IReadOnlyList<RepositoryOperation> Operations { get; init; } = Array.Empty<RepositoryOperation>();
+    public string Error { get; init; } = "";
+
+    public string FormatForDisplay()
+    {
+        var lines = new List<string>();
+        foreach (var commit in Commits)
+        {
+            lines.Add($"{commit.Sha[..Math.Min(8, commit.Sha.Length)]}  {commit.Title}");
+            var body = commit.Message.Replace("\r\n", "\n").Trim();
+            if (!string.IsNullOrWhiteSpace(body))
+            {
+                lines.Add(body);
+            }
+            foreach (var file in commit.Files)
+            {
+                lines.Add("  " + file.Display());
+            }
+            lines.Add("");
+        }
+        return string.Join(Environment.NewLine, lines).Trim();
+    }
 }
 
 public sealed class CommandResult
@@ -125,8 +187,9 @@ public sealed class ManagerState : INotifyPropertyChanged
 
 public static class AppInfo
 {
-    public const string Version = "v0.2.0-02002";
-    public const string ClientRepo = "https://git.lsfstudio.top:21619/LiSFeDCo/SweetPotatoClient.git";
+    public const string Version = "v0.2.0-03001";
+    public const string ClientRepositoryApi =
+        "https://git.lsfstudio.top:21619/api/v1/repos/LiSFeDCo/SweetPotatoClient";
     public const string ManagerRepo = "https://git.lsfstudio.top:21619/LiSFeDCo/SweetPotatoClient-Updater.git";
     public const string LatestReleaseApi =
         "https://git.lsfstudio.top:21619/api/v1/repos/LiSFeDCo/SweetPotatoClient-Updater/releases/latest";

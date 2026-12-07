@@ -208,7 +208,7 @@ public static class ReleaseService
             try {
                 Wait-Process -Id {{pid}} -Timeout 120 -ErrorAction SilentlyContinue
                 Start-Sleep -Milliseconds 300
-                robocopy "{{staging}}" "{{currentDir}}" /MIR /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+                robocopy "{{staging}}" "{{currentDir}}" /MIR /XD "{{currentDir}}\Config" /NFL /NDL /NJH /NJS /NC /NS | Out-Null
                 Start-Process -FilePath "{{currentExe}}" -WorkingDirectory "{{currentDir}}"
                 Add-Content -LiteralPath "{{log}}" -Value "[{{DateTime.Now:yyyy-MM-dd HH:mm:ss}}] WinUI update applied: {{snapshot.LatestTag}}"
             } catch {
