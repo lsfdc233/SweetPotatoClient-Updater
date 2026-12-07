@@ -71,10 +71,18 @@ public sealed partial class ClientPage : Page
         try
         {
             _preview = await _context.CheckClientAsync();
-            await UiHelpers.ShowAsync(XamlRoot, "客户端更新预览",
-                _preview.Behind > 0
-                    ? _preview.FormatForDisplay()
-                    : "当前已是最新，没有新提交。");
+            if (_preview.Behind > 0)
+            {
+                await UiHelpers.ShowUpdatePreviewAsync(
+                    XamlRoot,
+                    "客户端更新预览",
+                    $"发现 {_preview.Behind} 个新提交",
+                    _preview.FormatForDisplay());
+            }
+            else
+            {
+                await UiHelpers.ShowAsync(XamlRoot, "客户端更新预览", "当前已是最新，没有新提交。");
+            }
         }
         catch (Exception ex)
         {
@@ -96,9 +104,11 @@ public sealed partial class ClientPage : Page
                 return;
             }
 
-            if (!await UiHelpers.ConfirmAsync(XamlRoot, "确认更新客户端",
-                    $"将更新 {_preview.Behind} 个提交。\n\n{_preview.FormatForDisplay()}\n\n" +
-                    "会下载变更文件并写入 version.txt；options.txt 会用备份恢复，PCL 配置会重新回锁。\n\n确认开始？",
+            if (!await UiHelpers.ConfirmUpdateAsync(
+                    XamlRoot,
+                    "确认更新客户端",
+                    $"将更新 {_preview.Behind} 个提交，下载变更文件并写入 version.txt；options.txt 会用备份恢复，PCL 配置会重新回锁。",
+                    _preview.FormatForDisplay(),
                     "开始更新"))
             {
                 return;

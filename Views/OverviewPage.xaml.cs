@@ -84,10 +84,18 @@ public sealed partial class OverviewPage : Page
         try
         {
             var preview = await _context.CheckClientAsync();
-            await UiHelpers.ShowAsync(XamlRoot, "客户端更新检查",
-                preview.Behind > 0
-                    ? $"发现 {preview.Behind} 个新提交。\n\n{preview.FormatForDisplay()}"
-                    : "当前已与最新提交同步，没有新提交。");
+            if (preview.Behind > 0)
+            {
+                await UiHelpers.ShowUpdatePreviewAsync(
+                    XamlRoot,
+                    "客户端更新检查",
+                    $"发现 {preview.Behind} 个新提交",
+                    preview.FormatForDisplay());
+            }
+            else
+            {
+                await UiHelpers.ShowAsync(XamlRoot, "客户端更新检查", "当前已与最新提交同步，没有新提交。");
+            }
         }
         catch (Exception ex)
         {
