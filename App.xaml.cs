@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using SweetPotatoManager.Services;
 
 namespace SweetPotatoManager;
 
@@ -9,6 +10,7 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        NotificationService.Initialize();
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)

@@ -235,7 +235,7 @@ public sealed class ManagerState : INotifyPropertyChanged
 
 public static class AppInfo
 {
-    public const string Version = "v0.2.0-03003";
+    public const string Version = "v0.2.2-02201";
     public const string ClientRepositoryApi =
         "https://git.lsfstudio.top:21619/api/v1/repos/LiSFeDCo/SweetPotatoClient";
     public const string ManagerRepo = "https://git.lsfstudio.top:21619/LiSFeDCo/SweetPotatoClient-Updater.git";

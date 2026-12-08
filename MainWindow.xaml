@@ -21,8 +21,8 @@
             <NavigationView.PaneHeader>
                 <StackPanel Orientation="Horizontal" Spacing="10" Margin="4,10,0,6">
                     <Border Width="38" Height="38" CornerRadius="12"
-                            Background="{ThemeResource AccentFillColorDefaultBrush}">
-                        <FontIcon Glyph="&#xE74C;" FontSize="20" Foreground="White"/>
+                            Background="{ThemeResource AccentFillColorSecondaryBrush}">
+                        <Image Source="ms-appx:///icon.ico" Stretch="UniformToFill"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="SweetPotatoClient" FontWeight="SemiBold" FontSize="14"/>

@@ -142,11 +142,14 @@ public sealed class ManagerContext
         State.Busy = true;
         State.Progress = 0;
         State.Phase = "更新客户端";
+        NotificationService.Show("开始更新客户端", $"准备更新 {preview.Behind} 个提交");
         var ok = false;
         try
         {
             ok = await _clientService.UpdateAsync(path, preview, AddLog, Progress);
             await RefreshClientAsync();
+            if (ok) NotificationService.UpdateCompleted("客户端", $"已更新到 {preview.LatestVersion[..Math.Min(8, preview.LatestVersion.Length)]}");
+            else NotificationService.UpdateFailed("客户端", "更新未完成，请查看运行日志。");
             return ok;
         }
         finally
@@ -183,7 +186,14 @@ public sealed class ManagerContext
             var snapshot = await ReleaseService.FetchLatestAsync();
             State.Manager = snapshot;
             if (!string.IsNullOrWhiteSpace(snapshot.Error)) AddLog(snapshot.Error);
-            else AddLog($"Manager：当前 {snapshot.CurrentVersion}，云端 {snapshot.LatestTag}");
+            else
+            {
+                AddLog($"Manager：当前 {snapshot.CurrentVersion}，云端 {snapshot.LatestTag}");
+                if (snapshot.UpdateAvailable)
+                {
+                    NotificationService.Show("发现 Manager 更新", $"{snapshot.CurrentVersion} → {snapshot.LatestTag}");
+                }
+            }
         }
         finally
         {
@@ -203,6 +213,7 @@ public sealed class ManagerContext
         }
         State.Busy = true;
         State.Phase = "下载 Manager";
+        NotificationService.Show("开始下载 Manager", snapshot.LatestTag);
         try
         {
             var progress = new Progress<(long Done, long Total)>(p =>
@@ -212,6 +223,7 @@ public sealed class ManagerContext
             });
             var ok = await ReleaseService.ApplyFolderUpdateAsync(snapshot, progress);
             AddLog("更新助手已启动，Manager 即将退出。");
+            NotificationService.DownloadCompleted("Manager", snapshot.LatestTag);
             await Task.Delay(700);
             Application.Current.Exit();
             return ok;
@@ -219,6 +231,7 @@ public sealed class ManagerContext
         catch (Exception e)
         {
             AddLog("Manager 更新失败：" + e.Message);
+            NotificationService.UpdateFailed("Manager", e.Message);
             return false;
         }
         finally
@@ -232,6 +245,7 @@ public sealed class ManagerContext
         State.Busy = true;
         State.Phase = "安装客户端";
         State.Progress = 0;
+        NotificationService.Show("开始安装客户端", target);
         var ok = false;
         try
         {
@@ -240,6 +254,11 @@ public sealed class ManagerContext
             {
                 State.ClientPath = target;
                 await RefreshClientAsync();
+                NotificationService.UpdateCompleted("首版本客户端", "安装完成");
+            }
+            else
+            {
+                NotificationService.UpdateFailed("首版本客户端", "安装失败，请查看运行日志。");
             }
             return ok;
         }
@@ -260,6 +279,31 @@ public sealed class ManagerContext
             await RefreshClientAsync();
         }
         return ok;
+    }
+
+    public async Task<bool> RecoverClientAsync()
+    {
+        var path = State.ClientPath;
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        State.Busy = true;
+        State.Phase = "重新拉取客户端";
+        State.Progress = 0;
+        var ok = false;
+        try
+        {
+            NotificationService.Show("开始重新拉取客户端", "version.txt 无效，正在从上游恢复");
+            ok = await _clientService.RecoverAsync(path, AddLog, Progress);
+            await RefreshClientAsync();
+            if (ok) NotificationService.UpdateCompleted("客户端恢复", "已重新拉取并写入 version.txt");
+            else NotificationService.UpdateFailed("客户端恢复", "重新拉取失败，请查看运行日志。");
+            return ok;
+        }
+        finally
+        {
+            State.Busy = false;
+            State.Progress = ok ? 100 : 0;
+            State.Phase = ok ? "恢复完成" : "恢复失败";
+        }
     }
 
     public async Task<bool> SavePlayerAsync(string name)

@@ -41,6 +41,26 @@ public sealed partial class MainWindow : Window
         await _context.InitializeAsync(explicitClient);
         UpdateChrome();
 
+        if (ConfigStore.IsNewConfig)
+        {
+            await ShowFirstRunSetupAsync();
+        }
+
+        if (!string.IsNullOrWhiteSpace(_context.State.ClientPath) &&
+            !IsValidVersion(AppEnvironment.ReadVersion(_context.State.ClientPath)))
+        {
+            var repair = await UiHelpers.ConfirmAsync(
+                RootGrid.XamlRoot,
+                "无法获取客户端版本",
+                "version.txt 缺失或内容错误，将从上游重新拉取客户端文件。\n\n" +
+                "会先备份 options.txt，重新拉取完成后恢复；本地文件可能被上游覆盖。\n\n是否现在修复？",
+                "从上游重新拉取");
+            if (repair)
+            {
+                await _context.RecoverClientAsync();
+            }
+        }
+
         if (string.IsNullOrWhiteSpace(_context.State.ClientPath))
         {
             NavView.SelectedItem = null;
@@ -53,10 +73,113 @@ public sealed partial class MainWindow : Window
             DispatcherQueue.TryEnqueue(ForceOverview);
         }
 
-        if (string.IsNullOrWhiteSpace(_context.State.PlayerName))
+        if (string.IsNullOrWhiteSpace(_context.State.PlayerName) && !ConfigStore.IsNewConfig)
         {
             await PromptPlayerNameAsync();
         }
+    }
+
+    private static bool IsValidVersion(string version)
+    {
+        return !string.IsNullOrWhiteSpace(version) &&
+               version.Length == 40 &&
+               version.All(c => Uri.IsHexDigit(c));
+    }
+
+    private async Task ShowFirstRunSetupAsync()
+    {
+        var playerBox = new TextBox
+        {
+            Text = _context.State.PlayerName,
+            PlaceholderText = "Minecraft 玩家名，例如 Notch",
+            MaxLength = 32,
+        };
+        var pathBox = new TextBox
+        {
+            Text = _context.State.ClientPath,
+            PlaceholderText = @"例如 D:\minecraft\.minecraft\versions\SweetPotatoClient",
+        };
+        var errorText = new TextBlock
+        {
+            Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 185, 28, 28)),
+            FontSize = 12,
+            Visibility = Visibility.Collapsed,
+            TextWrapping = TextWrapping.Wrap,
+        };
+        var browse = new Button { Content = "浏览..." };
+        browse.Click += async (_, _) =>
+        {
+            var folder = await UiHelpers.PickFolderAsync();
+            if (!string.IsNullOrWhiteSpace(folder)) pathBox.Text = folder;
+        };
+
+        var pathRow = new Grid { ColumnSpacing = 8 };
+        pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        pathRow.Children.Add(pathBox);
+        Grid.SetColumn(browse, 1);
+        pathRow.Children.Add(browse);
+
+        var panel = new StackPanel { Spacing = 10, MinWidth = 460 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "首次启动需要保存玩家名和客户端位置。",
+            TextWrapping = TextWrapping.Wrap,
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = "玩家名",
+            FontSize = 12,
+            Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 100, 116, 139)),
+        });
+        panel.Children.Add(playerBox);
+        panel.Children.Add(new TextBlock
+        {
+            Text = "客户端目录",
+            FontSize = 12,
+            Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 100, 116, 139)),
+        });
+        panel.Children.Add(pathRow);
+        panel.Children.Add(errorText);
+
+        var dialog = new ContentDialog
+        {
+            Title = "首次启动设置",
+            Content = panel,
+            PrimaryButtonText = "保存并进入",
+            CloseButtonText = "稍后",
+            DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(playerBox.Text),
+            XamlRoot = RootGrid.XamlRoot,
+        };
+        playerBox.TextChanged += (_, _) =>
+            dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(playerBox.Text);
+
+        var result = await dialog.ShowAsync();
+        if (result != ContentDialogResult.Primary)
+        {
+            ConfigStore.MarkConfigured();
+            return;
+        }
+
+        var player = playerBox.Text.Trim();
+        var client = pathBox.Text.Trim();
+        if (!string.IsNullOrWhiteSpace(client) && Directory.Exists(client))
+        {
+            LegacyMigrator.MigrateClient(client);
+        }
+
+        ConfigStore.Update(c =>
+        {
+            c.PlayerName = player;
+            c.ClientPath = client;
+        });
+        ConfigStore.MarkConfigured();
+        _context.State.PlayerName = player;
+        _context.State.ClientPath = client;
+        await _context.LoadAvatarAsync();
+        await _context.RefreshClientAsync();
+        _context.AddLog("首次配置已保存：" + ConfigStore.ConfigFile);
     }
 
     private void ForceOverview()

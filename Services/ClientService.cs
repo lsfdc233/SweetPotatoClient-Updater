@@ -189,9 +189,61 @@ public sealed class ClientService
         }
     }
 
+    /// <summary>
+    /// version.txt 缺失/损坏时的恢复：备份 options.txt，下载上游 archive 覆盖客户端，
+    /// 写回 version.txt，再恢复 options.txt。
+    /// </summary>
+    public async Task<bool> RecoverAsync(
+        string clientPath,
+        Action<string> log,
+        Action<int, string> progress,
+        CancellationToken ct = default)
+    {
+        var optionsBackup = false;
+        var pcl = new PclService(clientPath);
+        try
+        {
+            optionsBackup = OptionsBackupService.Create(clientPath);
+            if (optionsBackup) log("已备份 options.txt");
+            pcl.Unlock();
+            progress(5, "获取最新提交");
+            var hash = await _repository.GetLatestHashAsync("main", ct);
+            if (string.IsNullOrWhiteSpace(hash))
+            {
+                log("无法获取仓库最新提交。");
+                return false;
+            }
+            progress(10, "重新拉取客户端");
+            var downloadProgress = new Progress<(long Done, long Total)>(p =>
+            {
+                var percent = p.Total > 0 ? (int)(p.Done * 100 / p.Total) : 0;
+                progress(10 + Math.Min(80, percent * 80 / 100), "重新拉取客户端");
+            });
+            await _repository.InstallArchiveAsync(clientPath, hash, downloadProgress, ct);
+            AppEnvironment.WriteVersion(clientPath, hash);
+            log("重新拉取完成：" + hash);
+            return true;
+        }
+        catch (Exception e)
+        {
+            log("重新拉取失败：" + e.Message);
+            return false;
+        }
+        finally
+        {
+            if (optionsBackup)
+            {
+                if (OptionsBackupService.RestorePending(clientPath)) log("已用备份覆盖 options.txt");
+                else log("options.txt 恢复失败，备份保留。");
+            }
+            pcl.Relock();
+            progress(100, "恢复完成");
+        }
+    }
+
     public bool Select(string clientPath, Action<string> log)
     {
-        if (!AppEnvironment.IsClient(clientPath))
+        if (!AppEnvironment.IsClientCandidate(clientPath))
         {
             log("该目录不是有效的 SweetPotatoClient 客户端。");
             return false;

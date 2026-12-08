@@ -20,6 +20,8 @@ public static class ConfigStore
     private static AppConfig? _config;
     private static string? _configDirectory;
 
+    public static bool IsNewConfig { get; private set; }
+
     public static string ConfigDirectory
     {
         get
@@ -111,6 +113,11 @@ public static class ConfigStore
         }
     }
 
+    public static void MarkConfigured()
+    {
+        IsNewConfig = false;
+    }
+
     public static void Update(Action<AppConfig> update)
     {
         lock (Sync)
@@ -122,9 +129,10 @@ public static class ConfigStore
 
     private static AppConfig LoadOrCreate()
     {
+        IsNewConfig = !File.Exists(ConfigFile);
         try
         {
-            if (File.Exists(ConfigFile))
+            if (!IsNewConfig)
             {
                 var yaml = new DeserializerBuilder()
                     .WithNamingConvention(CamelCaseNamingConvention.Instance)

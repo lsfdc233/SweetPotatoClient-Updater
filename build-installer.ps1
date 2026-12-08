@@ -7,6 +7,20 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $Root
 
+# 版本唯一来源：VERSION；Inno Setup 脚本同步更新，避免安装包版本与程序版本不一致。
+$version = (Get-Content (Join-Path $Root "VERSION") -Raw).Trim()
+$appVersion = $version.TrimStart("v")
+$issPath = Join-Path $Root "SweetPotatoClient-Manager.iss"
+$iss = Get-Content -LiteralPath $issPath -Raw
+$iss = [regex]::Replace(
+    $iss,
+    '(?m)^#define MyAppVersion\s+".*"',
+    ('#define MyAppVersion "' + $appVersion + '"')
+)
+Set-Content -LiteralPath $issPath -Value $iss -NoNewline -Encoding utf8
+Write-Host "VERSION: $version"
+Write-Host "Inno AppVersion synced: $appVersion"
+
 if (-not $SkipPublish) {
     Write-Host "== Publish WinUI application =="
     & (Join-Path $Root "publish.ps1")

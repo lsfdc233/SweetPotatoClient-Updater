@@ -33,9 +33,20 @@ public static class AppEnvironment
             if (string.IsNullOrWhiteSpace(candidate)) continue;
             var full = Path.GetFullPath(candidate);
             if (!Directory.Exists(full)) continue;
-            if (IsClient(full)) return full;
+            if (IsClientCandidate(full)) return full;
         }
         return null;
+    }
+
+    /// <summary>有客户端特征即可进入恢复流程；version.txt/.git 可以缺失。</summary>
+    public static bool IsClientCandidate(string path)
+    {
+        if (!Directory.Exists(path)) return false;
+        if (IsClient(path)) return true;
+        return Directory.Exists(Path.Combine(path, "mods"))
+               || Directory.Exists(Path.Combine(path, "config"))
+               || Directory.Exists(Path.Combine(path, "PCL"))
+               || File.Exists(Path.Combine(path, "options.txt"));
     }
 
     public static bool IsClient(string path)
