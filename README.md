@@ -10,13 +10,21 @@ SweetPotatoClient 的 Windows 原生 Manager，WinUI 3 / C#/.NET。
 - [Windows App Runtime 1.8 x64](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)
 - .NET 已自包含，无需安装 .NET
 
-## 配置
+## 配置位置
 
-启动器首次启动时会在程序目录创建：
+优先使用程序目录：
 
 ```text
 Config/config.yaml
 ```
+
+如果程序安装在 `C:\Program Files\...` 等不可写目录，自动回退到：
+
+```text
+%LOCALAPPDATA%\SweetPotatoClient-Manager\Config\config.yaml
+```
+
+因此安装版可以正常保存玩家名，路径页面也不会因为 `Program Files` 权限失败。
 
 示例：
 
@@ -27,77 +35,87 @@ repository: https://git.lsfstudio.top:21619/api/v1/repos/LiSFeDCo/SweetPotatoCli
 branch: main
 ```
 
-玩家名、客户端目录都从这里读取；不再使用 `SweetPotatoClient_*` 环境变量。
+## 客户端安装与更新
 
-## 客户端安装
-
-不调用 `git clone`：
+安装：
 
 1. 请求仓库 API 获取最新提交哈希
-2. 下载该提交的 archive zip
+2. 下载 archive zip
 3. 解压到客户端目录
-4. 写入客户端根目录 `version.txt`（只记录提交哈希）
-5. 把客户端路径保存到 `Config/config.yaml`
+4. 写入 `version.txt`
+5. 保存客户端路径到配置
 
-## 客户端更新
+更新：
 
-1. 读取客户端 `version.txt` 中的本地哈希
-2. 请求仓库最新提交哈希
-3. 请求 compare API 获取落后提交和文件变更
-4. 按提交展示：
-   - 提交号 / 标题
-   - 提交消息
-   - 新增、修改、删除、重命名文件
-5. 用户确认后按变更下载 raw 文件、删除旧文件
-6. 更新 `version.txt`
-7. `options.txt` 更新前备份、更新后恢复
-8. PCL 配置自动解锁/回锁
+1. 比较本地/远程哈希
+2. compare API 获取落后提交和文件变更
+3. 深色可滚动弹窗展示提交标题、消息、文件变更
+4. 确认后下载 raw 文件、删除旧文件、写入新哈希
+5. `options.txt` 备份/恢复，PCL 解锁/回锁
 
-## 旧 Git 客户端兼容
+## 已移除 Git
 
-识别到已有 Git 客户端时：
+- 客户端 `.git` 已删除
+- `version.txt` 记录提交哈希
+- 不再使用 Git/Java 环境变量
+- 旧 Git 客户端会先读取 HEAD 哈希、写入 version.txt，再删除 `.git` 和环境变量
 
-1. 从 `.git/HEAD` 读取当前提交哈希
-2. 写入客户端根目录 `version.txt`
-3. 删除客户端 `.git`
-4. 删除旧 `SweetPotatoClient_PATH` / `_Git_PATH` / `_Java_PATH` / `_PlayerName` 环境变量
-5. 写入 `Config/config.yaml`
+## 构建安装包
 
-## 构建
+前置：
+
+- Inno Setup 7：`D:\lsfdc\IDE\Inno Setup 7\ISCC.exe`
+- Windows SDK signtool
+- 本项目 `signing\create-cert.ps1` 生成的自签名 PFX（首次构建会自动生成）
 
 ```powershell
-dotnet build -c Release -r win-x64
+.\build-installer.ps1
 ```
 
-运行：
+输出：
 
-```powershell
-.\bin\Release\net10.0-windows10.0.19041.0\win-x64\SweetPotatoClient-Manager.exe
+```text
+神秘红薯管理器.exe
 ```
 
-发布：
+安装目录：
 
-```powershell
-.\publish.ps1
+```text
+C:\Program Files\神秘红薯管理器
 ```
 
-生成 Manager 自更新 zip：
+### 图标
 
-```powershell
-.\publish.ps1 -Zip
+- 应用/安装包图标：`icon.ico`
+- Inno Setup 7 使用同一个图标
+
+### 签名
+
+- 自签名代码签名证书：`CN=LiSFeDCo_`
+- 有效期：3 年
+- 签名对象：应用 exe、安装包
+- 时间戳：DigiCert
+- PFX 和密码保存在 `signing/`，已被 `.gitignore` 排除
+
+注意：这是**自签名证书**。本机已加入信任，但其他玩家的 Windows 默认仍会显示未知发布者；如果以后要消除 SmartScreen，需要购买 CA 代码签名证书。
+
+## Inno Setup 文件清单
+
+`[Files]` 已经改为目录通配：
+
+```iss
+Source: "...\dist\SweetPotatoClient-Manager\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ```
 
-## 实测
+后续新增页面、DLL、子目录会自动打进安装包，不需要再手工追加几百行。
 
-- 发布：约 114 MB / 234 文件
-- 启动：约 1.6–2.3 秒
-- 形态：多文件目录
-- UI：WinUI 3 NavigationView / Fluent / Mica
-- 无 Git / Java / JRE / Gradle / WebUI
+## 当前版本
 
-## 已知限制
+```text
+v0.2.0-03003
+```
 
-- archive 安装依赖仓库服务端生成大 zip，首次安装可能较慢
-- Manager 自更新要求 Release 提供根目录含 exe 的 WinUI zip；当前线上旧 Release 没有该资产
-- 未做代码签名
-- 大仓库安装需要足够磁盘空间
+- 启动默认页：总览
+- 更新弹窗：深色块、自动换行、垂直滚动
+- 安装包：`神秘红薯管理器.exe`
+- 安装版配置：自动回退到 `%LOCALAPPDATA%`

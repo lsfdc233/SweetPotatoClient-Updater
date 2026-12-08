@@ -16,11 +16,12 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
     <AssemblyName>SweetPotatoClient-Manager</AssemblyName>
     <Version>0.2.0</Version>
     <FileVersion>0.2.0.0</FileVersion>
     <AssemblyVersion>0.2.0.0</AssemblyVersion>
-    <InformationalVersion>v0.2.0-03002</InformationalVersion>
+    <InformationalVersion>v0.2.0-03003</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.Base" Version="1.8.251216001" />
@@ -32,5 +33,13 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.6584" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.15" />
     <PackageReference Include="YamlDotNet" Version="18.1.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Remove="dist\**" />
+    <None Remove="dist\**" />
+    <Compile Remove="dist\**" />
+    <EmbeddedResource Remove="dist\**" />
+    <Content Remove="signing\**" />
+    <None Remove="signing\**" />
   </ItemGroup>
 </Project>

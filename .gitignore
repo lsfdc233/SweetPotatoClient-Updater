@@ -5,3 +5,10 @@ publish/
 .vs/
 *.user
 *.suo
+
+# signing artifacts
+signing/*.pfx
+signing/*.cer
+signing/password.txt
+/signing/*.cer
+/神秘红薯管理器.exe
