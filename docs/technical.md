@@ -1,7 +1,7 @@
 # 技术文档
 
 > 适用：SweetPotatoClient-Manager `v0.2.3-02202`  
-> 源码基线：`main` 功能基线 `3387f3d`，之后包含 Git 流式协议改动  
+> 代码基线：`main` @ `42ab257`（Git 流式协议实现）；文档提交后 HEAD 会前进  
 > 旧版（≤ `v0.0.7-00731`）请看 [old-version/technical.md](old-version/technical.md)，不要混用。
 
 ## 1. 总体架构

@@ -22,7 +22,7 @@
 | `v0.2.1-02107` | `959fdb1` | 图标、安装版配置回退、Inno 动态文件、签名 | WinUI 3 |
 | `v0.2.2-02201` | `4439b35` | 首次启动、版本恢复、原生通知 | WinUI 3 |
 | `v0.2.2-02202` | `3387f3d` | Windows App SDK 自包含，修复缺运行时 | WinUI 3 |
-| `v0.2.3-02202` | 待提交 | 内置 Git smart HTTP v2 流式 fetch | WinUI 3 |
+| `v0.2.3-02202` | `42ab257` | 内置 Git smart HTTP v2 流式 fetch | WinUI 3 |
 
 > `v0.0.8-00802` 的 tag 指向 `48bf0af`；该版本的功能提交从 `17d35b1` 开始，随后有 `cabc7c3`、`b6c9503`、`bf69177`、`f509461`、`38daf84` 等修复。
 
@@ -253,6 +253,17 @@ Version 1.8 (MSIX package version >= 8000.994.2142.0)
 - `94fac7e`（WinUI 主重构）不再有 release tag；
 - `01d5e29`（更新确认/发布目录修正）不再有 release tag；
 - 这两个提交仍在 `main` 历史中，仍可通过 commit 查看。
+
+### 当前 release tag
+
+| tag | commit | 内容 |
+|---|---|---|
+| `v0.2.0-02001` | `79eebfb` | Gitless API 安装/更新 |
+| `v0.2.0-02002` | `d0e1878` | 深色滚动更新弹窗 |
+| `v0.2.1-02107` | `959fdb1` | 图标/安装版配置/Inno/签名 |
+| `v0.2.2-02201` | `4439b35` | 首次启动/恢复/通知 |
+| `v0.2.2-02202` | `3387f3d` | 自包含 Windows App SDK |
+| `v0.2.3-02202` | `42ab257` | 内置 Git smart HTTP v2 流式 fetch |
 
 ## 四、已修复的历史问题
 
