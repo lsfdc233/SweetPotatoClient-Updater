@@ -135,6 +135,7 @@ Source: "...\dist\SweetPotatoClient-Manager\*"; DestDir: "{app}"; Flags: ignorev
 - [docs/technical.md](docs/technical.md)：架构、启动、安装/更新/恢复、签名与安装包
 - [docs/changelog.md](docs/changelog.md)：v0.0.8-00802 → 当前版本
 - [docs/development-rules.md](docs/development-rules.md)：当前开发/构建/发布规则
+- [docs/handoff.md](docs/handoff.md)：当前状态与交接
 - [docs/old-version/README.md](docs/old-version/README.md)：≤ v0.0.7-00731 旧 Java 更新器
 
 ## 当前版本

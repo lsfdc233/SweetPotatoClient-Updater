@@ -13,6 +13,7 @@
 | [technical.md](technical.md) | 架构、启动流程、配置、安装/更新/恢复、仓库 API、构建与安装包 | 接手开发、排查问题 |
 | [changelog.md](changelog.md) | `v0.0.8-00802` → `v0.2.2-02202` 的逐版本变更 | 发布、回滚、追问题 |
 | [development-rules.md](development-rules.md) | 版本号、Tag、提交、源码约定、构建/签名、测试与文档规则 | 所有开发者 |
+| [handoff.md](handoff.md) | 当前部署、产物哈希、已验证事实、未完成事项 | 接手/新会话 |
 | [old-version/README.md](old-version/README.md) | `≤ v0.0.7-00731` 旧 Java 更新器文档索引 | 查历史实现 |
 
 旧版文档保留在 [`old-version/`](old-version/)，**不要**把旧 Java/Git 更新器的规则套到当前 WinUI Manager 上。
@@ -157,6 +158,7 @@ Config\config.yaml
 
 ## 7. 阅读建议
 
+- 新会话/接手：先看 [handoff.md](handoff.md) 确认当前现场
 - 只想知道怎么用：看根目录 [README.md](../README.md)
 - 接手功能开发：先读 [development-rules.md](development-rules.md) → [technical.md](technical.md)
 - 排查用户问题：看 [technical.md](technical.md) 的启动、配置、恢复、安装包章节
