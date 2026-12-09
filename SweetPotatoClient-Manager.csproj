@@ -10,7 +10,7 @@
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
-    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>false</PublishSingleFile>
     <Nullable>enable</Nullable>
@@ -21,7 +21,7 @@
     <Version>0.2.2</Version>
     <FileVersion>0.2.2.0</FileVersion>
     <AssemblyVersion>0.2.2.0</AssemblyVersion>
-    <InformationalVersion>v0.2.2-02201</InformationalVersion>
+    <InformationalVersion>v0.2.2-02202</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.Base" Version="1.8.251216001" />

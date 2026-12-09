@@ -7,8 +7,9 @@ SweetPotatoClient 的 Windows 原生 Manager，WinUI 3 / C#/.NET。
 ## 运行要求
 
 - Windows 10 1809+，x64
-- [Windows App Runtime 1.8 x64](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)
-- .NET 已自包含，无需安装 .NET
+- .NET 与 Windows App SDK 1.8 均已自包含，无需额外安装运行时
+
+> v0.2.2-02202 起安装包自带 Windows App SDK 运行时，不再要求用户安装 Windows App Runtime 1.8。
 
 ## 首次启动
 
@@ -131,10 +132,12 @@ Source: "...\dist\SweetPotatoClient-Manager\*"; DestDir: "{app}"; Flags: ignorev
 ## 当前版本
 
 ```text
-v0.2.2-02201
+v0.2.2-02202
 ```
 
 - 启动默认页：总览
 - 更新弹窗：深色块、自动换行、垂直滚动
 - 安装版配置：自动回退到 `%LOCALAPPDATA%`
 - 通知：Windows App SDK AppNotificationManager
+- 运行库：.NET + Windows App SDK 1.8 全部自包含
+- 不再需要用户安装 Windows App Runtime 1.8
