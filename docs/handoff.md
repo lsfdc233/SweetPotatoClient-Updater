@@ -22,8 +22,6 @@
 | 证书 | `CN=LiSFeDCo_`，自签名，3 年 |
 | 证书指纹 | `706452B75A6900C29DCB1422BF5373B86E846E04` |
 
-> `.sweetpotato` 拼写以源码/实际目录为准；若此处笔误请以 `ManifestStore` 的 `.sweetpotato` 为准。
-
 构建：
 
 ```powershell
