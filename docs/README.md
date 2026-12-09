@@ -3,7 +3,7 @@
 本目录是 **SweetPotatoClient-Manager**（WinUI 3 / C# 原生管理器）的当前技术文档、更新日志和开发规则。
 
 > 当前版本：`v0.2.4-02301`  
-> 代码基线：`main` @ `42ab257`（Git 流式 fetch；文档提交后 HEAD 会前进）  
+> 代码基线：`main` @ `90a11ff`（v0.2.4-02301；文档提交后 HEAD 会前进）  
 > 最后整理：2026-12-09
 
 ## 1. 文档索引
@@ -67,7 +67,7 @@ SweetPotatoClient 的 Windows 原生管理器，负责：
 | 最低系统 | Windows 10 1809+，x64 |
 | .NET | 自包含 |
 | Windows App SDK | 1.8，自包含 |
-| 应用目录 | 约 216.94 MB / 520 文件 |
+| 应用目录 | 约 216.95 MB / 520 文件 |
 | 安装包 | `神秘红薯管理器.exe`，约 60.78 MB |
 | 安装目录 | `C:\Program Files\神秘红薯管理器`（默认） |
 | 签名 | 自签名证书 `CN=LiSFeDCo_`，应用 exe 与安装包均签名 |

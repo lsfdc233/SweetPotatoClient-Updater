@@ -23,7 +23,7 @@
 | `v0.2.2-02201` | `4439b35` | 首次启动、版本恢复、原生通知 | WinUI 3 |
 | `v0.2.2-02202` | `3387f3d` | Windows App SDK 自包含，修复缺运行时 | WinUI 3 |
 | `v0.2.3-02202` | `42ab257` | 内置 Git smart HTTP v2 流式 fetch | WinUI 3 |
-| `v0.2.4-02301` | 待提交 | thin-pack、pack 校验、tree-only 基线、Release zip | WinUI 3 |
+| `v0.2.4-02301` | `90a11ff` | thin-pack、pack 校验、tree-only 基线、Release zip | WinUI 3 |
 
 > `v0.0.8-00802` 的 tag 指向 `48bf0af`；该版本的功能提交从 `17d35b1` 开始，随后有 `cabc7c3`、`b6c9503`、`bf69177`、`f509461`、`38daf84` 等修复。
 
@@ -282,7 +282,7 @@ Version 1.8 (MSIX package version >= 8000.994.2142.0)
 | `v0.2.2-02201` | `4439b35` | 首次启动/恢复/通知 |
 | `v0.2.2-02202` | `3387f3d` | 自包含 Windows App SDK |
 | `v0.2.3-02202` | `42ab257` | 内置 Git smart HTTP v2 流式 fetch |
-| `v0.2.4-02301` | 待提交 | thin、校验、tree-only 基线、Release zip |
+| `v0.2.4-02301` | `90a11ff` | thin、校验、tree-only 基线、Release zip |
 
 ## 四、已修复的历史问题
 
@@ -303,18 +303,18 @@ Version 1.8 (MSIX package version >= 8000.994.2142.0)
 
 ## 五、当前已知限制
 
-1. 客户端仓库约 2.3 GB，首次安装/恢复需要完整 pack，耗时取决于网络；HTTP 超时 30 分钟。
-2. Manager 自更新要求 Release 提供 WinUI 目录 zip；只有 exe 资产时按钮不可用。
-3. 自签名证书在其他电脑默认不受信任；SmartScreen 可能警告。
-4. 恢复是覆盖式，不删除客户端中上游已不存在的旧文件。
-5. 旧 Git 迁移只删 `.git`，不处理客户端内其他 Git 辅助目录。
-6. 安装版配置在 `%LOCALAPPDATA%`，卸载不会自动删除。
-7. 旧 tag 已按产品要求重指/删除，历史提交可能没有 tag。
-8. `v0.2.2-02201` 安装包仍依赖运行时，必须使用 `02202` 及以上；`v0.2.4-02301` 为当前 Git 流式版本。
+1. 客户端仓库约 2.3 GB，首次安装/完整恢复需要完整 pack，耗时取决于网络；HTTP 超时 30 分钟。
+2. Manager 自更新 zip 已由 `build-installer.ps1` 生成（`dist/SweetPotatoClient-Manager-v0.2.4-02301.zip`），但尚未上传 Release；只有 exe 资产时按钮不可用。
+3. self-signed 证书在其他电脑默认不受信任；SmartScreen 可能警告。
+4. thin-pack 基对象缺失时回退完整快照；旧客户端缺少 tracked 文件（如 `git/`）会触发该路径。
+5. submodule/gitlink、Windows symlink 语义尚未实现。
+6. 恢复是覆盖式，不删除 manifest 之外的本地额外文件。
+7. 安装版配置在 `%LOCALAPPDATA%`，卸载不会自动删除。
+8. 旧 tag 已按产品要求重指/删除，历史提交可能没有 tag。
+9. `v0.2.2-02201` 安装包仍依赖运行时，必须使用 `02202` 及以上；`v0.2.4-02301` 为当前 Git 流式版本。
 
 ## 六、后续建议
 
-- 为 WinUI 目录 zip 建立正式 Release 资产，确保 Manager 自更新可用。
-- 给恢复流程增加“取消/失败后保留版本标记”的显式状态。
+- 上传 `dist/SweetPotatoClient-Manager-v0.2.4-02301.zip` 到 Release，启用 Manager 自动更新。
+- 对真实客户端执行一次完整 Git 更新，恢复缺失的 `git/` tracked 文件并建立 `.sweetpotato`。
 - 如安装包体积成为问题，可改为 framework-dependent + 捆绑 Windows App Runtime 安装器，而不是重新依赖系统运行时。
-- 为归档 tag/提交补一份 `docs/old-version` 与当前 changelog 的双向链接。

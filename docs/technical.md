@@ -1,7 +1,7 @@
 # 技术文档
 
 > 适用：SweetPotatoClient-Manager `v0.2.4-02301`  
-> 代码基线：`main` @ `42ab257`（Git 流式协议实现）；文档提交后 HEAD 会前进  
+> 代码基线：`main` @ `90a11ff`（v0.2.4-02301）；文档提交后 HEAD 会前进  
 > 旧版（≤ `v0.0.7-00731`）请看 [old-version/technical.md](old-version/technical.md)，不要混用。
 
 ## 1. 总体架构
@@ -522,6 +522,14 @@ Start-Process "<currentExe>" -WorkingDirectory "<currentDir>"
 
 当前 Release 没有 WinUI 目录 zip 时，Updater 页不能自动更新。
 
+`build-installer.ps1` 会在签名应用后自动生成：
+
+```text
+dist\SweetPotatoClient-Manager-v0.2.4-02301.zip
+```
+
+这是自更新资产；还需上传到 Forgejo Release。上传后 ReleaseService 的 `.zip` + `manager` 选择规则即可使用。
+
 ## 11. Windows 原生通知
 
 `NotificationService`：
@@ -636,6 +644,7 @@ Source: "...\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 → 同步 iss MyAppVersion
 → publish.ps1
 → 签名应用 exe
+→ 生成 Manager 自更新目录 zip
 → ISCC.exe 编译安装包
 → 签名安装包
 ```
@@ -653,7 +662,7 @@ Source: "...\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 `v0.2.4-02301` 自包含：
 
 ```text
-dist：约 216.94 MB / 520 文件
+dist：约 216.95 MB / 520 文件
 安装包：约 60.78 MB
 ```
 
