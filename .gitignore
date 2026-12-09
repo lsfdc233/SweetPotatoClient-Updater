@@ -12,3 +12,7 @@ signing/*.cer
 signing/password.txt
 /signing/*.cer
 /神秘红薯管理器.exe
+
+# Git protocol reference source (local only)
+/git/
+

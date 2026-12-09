@@ -2,7 +2,7 @@
 
 本目录是 **SweetPotatoClient-Manager**（WinUI 3 / C# 原生管理器）的当前技术文档、更新日志和开发规则。
 
-> 当前版本：`v0.2.2-02202`  
+> 当前版本：`v0.2.3-02202`  
 > 源码基线：`main` @ `3387f3d`（功能基线；文档提交后 HEAD 会前进）  
 > 最后整理：2026-12-09
 
@@ -11,7 +11,7 @@
 | 文档 | 内容 | 适合谁 |
 |---|---|---|
 | [technical.md](technical.md) | 架构、启动流程、配置、安装/更新/恢复、仓库 API、构建与安装包 | 接手开发、排查问题 |
-| [changelog.md](changelog.md) | `v0.0.8-00802` → `v0.2.2-02202` 的逐版本变更 | 发布、回滚、追问题 |
+| [changelog.md](changelog.md) | `v0.0.8-00802` → `v0.2.3-02202` 的逐版本变更 | 发布、回滚、追问题 |
 | [development-rules.md](development-rules.md) | 版本号、Tag、提交、源码约定、构建/签名、测试与文档规则 | 所有开发者 |
 | [handoff.md](handoff.md) | 当前部署、产物哈希、已验证事实、未完成事项 | 接手/新会话 |
 | [old-version/README.md](old-version/README.md) | `≤ v0.0.7-00731` 旧 Java 更新器文档索引 | 查历史实现 |
@@ -34,24 +34,33 @@ SweetPotatoClient 的 Windows 原生管理器，负责：
 当前实现的核心边界：
 
 ```text
-不使用 Git 协议管理客户端
+内置 Git smart HTTP v2 fetch（不依赖 Git 可执行文件）
 不依赖 Java / JRE / JDK
 不使用 WebUI / Compose / Gradle
 不使用自解压启动器
-客户端版本只记录在 version.txt（40 位提交哈希）
+不使用 .git 对象库，只保留 .sweetpotato 清单/树缓存
+客户端版本同时记录在 version.txt（40 位提交哈希）
 ```
+
+### v0.2.3-02202 新增
+
+- 安装/更新改为内置 Git 协议流式 pack
+- 增量更新只传输变更对象，实测旧版 8e87926 → 最新仅 22 个 pack 对象、约 2.5 秒
+- 不再下载完整 archive zip
+- `.sweetpotato/manifest.json` 记录文件清单，`.sweetpotato/trees` 缓存未变更子树
+- 旧客户端没有 manifest 时回退完整 Git 快照建立基线
 
 ## 3. 当前版本与产物
 
 | 项目 | 值 |
 |---|---|
-| 当前版本 | `v0.2.2-02202` |
+| 当前版本 | `v0.2.3-02202` |
 | 程序目标 | `net10.0-windows10.0.19041.0`，WinUI 3 |
 | 最低系统 | Windows 10 1809+，x64 |
 | .NET | 自包含 |
 | Windows App SDK | 1.8，自包含 |
-| 应用目录 | 约 216.64 MB / 515 文件 |
-| 安装包 | `神秘红薯管理器.exe`，约 60.65 MB |
+| 应用目录 | 约 216.94 MB / 520 文件 |
+| 安装包 | `神秘红薯管理器.exe`，约 60.78 MB |
 | 安装目录 | `C:\Program Files\神秘红薯管理器`（默认） |
 | 签名 | 自签名证书 `CN=LiSFeDCo_`，应用 exe 与安装包均签名 |
 
@@ -63,7 +72,7 @@ SweetPotatoClient 的 Windows 原生管理器，负责：
 Required components of the Windows App Runtime are missing
 ```
 
-`v0.2.2-02202` 将 `WindowsAppSDKSelfContained` 设为 `true`，Windows App SDK 运行时随程序目录分发，因此安装包从约 33.8 MB 增大到约 60.65 MB。
+`v0.2.2-02202` 将 `WindowsAppSDKSelfContained` 设为 `true`，Windows App SDK 运行时随程序目录分发，因此安装包从约 33.8 MB 增大到约 60.78 MB；`v0.2.3-02202` 保持自包含。
 
 ## 4. 快速入口
 
@@ -137,7 +146,11 @@ Config\config.yaml
 | `Services/AppConfig.cs` | `config.yaml`、旧环境变量、旧 Git 迁移 |
 | `Services/AppEnvironment.cs` | 路径、客户端判定、`version.txt`、日志 |
 | `Services/ClientService.cs` | 安装、增量更新、恢复、options/PCL |
-| `Services/RepositoryService.cs` | Forgejo/Gitea 仓库 API 客户端 |
+| `Services/RepositoryService.cs` | Forgejo/Gitea 仓库 API（预览/兼容） |
+| `Services/Git/GitSmartHttpClient.cs` | Git smart HTTP v2 发现、ls-refs、fetch |
+| `Services/Git/GitPackReader.cs` | pack、zlib、ofs/ref delta 解析 |
+| `Services/Git/SweetPotatoManifest.cs` | `.sweetpotato/manifest.json` 与树缓存 |
+| `Services/Git/GitStreamingService.cs` | Git 安装/更新/恢复、工作区写入 |
 | `Services/ReleaseService.cs` | Manager Release 检查与自更新助手 |
 | `Services/NotificationService.cs` | Windows 原生通知 |
 | `Services/PlayerService.cs` | 玩家名、Mojang 头像 |

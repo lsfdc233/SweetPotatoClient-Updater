@@ -1,4 +1,4 @@
-# 更新日志（v0.0.8-00802 → v0.2.2-02202）
+# 更新日志（v0.0.8-00802 → v0.2.3-02202）
 
 > 当前版本文档。`≤ v0.0.7-00731` 的旧 Java 更新器日志见
 > [old-version/changelog.md](old-version/changelog.md)。
@@ -22,6 +22,7 @@
 | `v0.2.1-02107` | `959fdb1` | 图标、安装版配置回退、Inno 动态文件、签名 | WinUI 3 |
 | `v0.2.2-02201` | `4439b35` | 首次启动、版本恢复、原生通知 | WinUI 3 |
 | `v0.2.2-02202` | `3387f3d` | Windows App SDK 自包含，修复缺运行时 | WinUI 3 |
+| `v0.2.3-02202` | 待提交 | 内置 Git smart HTTP v2 流式 fetch | WinUI 3 |
 
 > `v0.0.8-00802` 的 tag 指向 `48bf0af`；该版本的功能提交从 `17d35b1` 开始，随后有 `cabc7c3`、`b6c9503`、`bf69177`、`f509461`、`38daf84` 等修复。
 
@@ -215,6 +216,28 @@ Version 1.8 (MSIX package version >= 8000.994.2142.0)
 - 安装测试通过，安装后的程序可正常启动。
 - `v0.2.2-02201` 仍为 framework-dependent，旧安装包仍会提示缺少运行时；应改用 `02202`。
 
+### v0.2.3-02202：内置 Git 流式 fetch
+
+- 安装/更新从 archive/raw 下载切换为 **Git smart HTTP protocol v2 fetch**：
+  - `ls-refs`
+  - `fetch` + `want`/`have`
+  - `deepen 1` 完整浅快照
+  - side-band-64k pack
+  - `ofs-delta` / `ref-delta`
+  - commit/tree/blob + delta 解析
+- 不调用 Git 可执行文件，不创建 `.git` 对象库。
+- 新增 `.sweetpotato`：
+  - `manifest.json`：commit/tree/path→blob 清单
+  - `trees/*.tree`：未变更子树缓存
+- 安装：完整 Git 浅 fetch；更新：有 manifest 时只 fetch 变更对象。
+- 旧客户端无 manifest：首次更新回退完整 Git 快照建立基线。
+- 新增 SharpZipLib 仅用于 pack zlib 解压。
+- 实测：
+  - 完整浅安装：约 172–202 秒，约 6030–6035 个 tracked 文件
+  - `8e87926 → ce095560` 增量：22 个 pack 对象，约 2.5 秒
+  - 新增 mod 写入、旧 mod 删除、options 保留、manifest/version 更新
+- 发布目录排除开发机 `Config`，避免安装包携带测试配置。
+
 ## 三、Tag 修正记录
 
 历史 tag 曾出现版本编号错误，之后按产品规则修正：
@@ -250,14 +273,14 @@ Version 1.8 (MSIX package version >= 8000.994.2142.0)
 
 ## 五、当前已知限制
 
-1. 客户端仓库 archive 约 2.0 GB，首次安装/恢复耗时较长；HTTP 超时 30 分钟。
+1. 客户端仓库约 2.3 GB，首次安装/恢复需要完整 pack，耗时取决于网络；HTTP 超时 30 分钟。
 2. Manager 自更新要求 Release 提供 WinUI 目录 zip；只有 exe 资产时按钮不可用。
 3. 自签名证书在其他电脑默认不受信任；SmartScreen 可能警告。
 4. 恢复是覆盖式，不删除客户端中上游已不存在的旧文件。
 5. 旧 Git 迁移只删 `.git`，不处理客户端内其他 Git 辅助目录。
 6. 安装版配置在 `%LOCALAPPDATA%`，卸载不会自动删除。
 7. 旧 tag 已按产品要求重指/删除，历史提交可能没有 tag。
-8. `v0.2.2-02201` 安装包仍依赖运行时，必须使用 `02202` 及以上。
+8. `v0.2.2-02201` 安装包仍依赖运行时，必须使用 `02202` 及以上；`v0.2.3-02202` 为当前 Git 流式版本。
 
 ## 六、后续建议
 

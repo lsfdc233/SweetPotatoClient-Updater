@@ -17,8 +17,9 @@ if (Test-Path $Target) {
     Remove-Item $Target -Recurse -Force
 }
 New-Item -ItemType Directory -Path $Target -Force | Out-Null
-robocopy $Source $Target /MIR /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+robocopy $Source $Target /MIR /XD (Join-Path $Source "Config") /NFL /NDL /NJH /NJS /NC /NS | Out-Null
 if ($LASTEXITCODE -ge 8) { exit $LASTEXITCODE }
+Remove-Item (Join-Path $Target "Config") -Recurse -Force -ErrorAction SilentlyContinue
 
 $Size = [math]::Round(((Get-ChildItem $Target -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 2)
 $Count = (Get-ChildItem $Target -Recurse -File | Measure-Object).Count
@@ -26,7 +27,7 @@ Write-Host "Output: $Target"
 Write-Host "Size: $Size MB / $Count files"
 
 if ($Zip) {
-    $ZipPath = Join-Path $Root "dist\SweetPotatoClient-Manager-v0.2.2-02202.zip"
+    $ZipPath = Join-Path $Root "dist\SweetPotatoClient-Manager-v0.2.3-02202.zip"
     if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
     Compress-Archive -Path (Join-Path $Target "*") -DestinationPath $ZipPath -CompressionLevel Optimal
     $ZipSize = [math]::Round((Get-Item $ZipPath).Length / 1MB, 2)

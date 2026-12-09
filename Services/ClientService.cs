@@ -1,10 +1,12 @@
 using System.Text;
+using SweetPotatoManager.Services.Git;
 
 namespace SweetPotatoManager.Services;
 
 public sealed class ClientService
 {
     private readonly RepositoryService _repository = new();
+    private readonly GitStreamingService _git = new();
 
     public ClientSnapshot Snapshot(string? clientPath)
     {
@@ -44,7 +46,7 @@ public sealed class ClientService
         Action<int, string> progress,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(preview.LatestVersion) || preview.Behind <= 0)
+        if (preview.Behind <= 0)
         {
             log("没有需要更新的提交。");
             return false;
@@ -67,47 +69,16 @@ public sealed class ClientService
         try
         {
             pcl.Unlock();
-            var operations = preview.Operations
-                .Where(o => !string.Equals(o.Path, "options.txt", StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            if (operations.Count == 0)
-            {
-                log("提交没有可应用的文件变更。");
-                return false;
-            }
-
-            var total = operations.Count;
-            var index = 0;
-            foreach (var operation in operations)
-            {
-                ct.ThrowIfCancellationRequested();
-                index++;
-                progress(10 + (int)(80.0 * index / total), "应用 " + operation.Path);
-                switch (operation.Kind)
-                {
-                    case FileChangeKind.Deleted:
-                        DeleteTarget(clientPath, operation.Path);
-                        log("删除：" + operation.Path);
-                        break;
-                    case FileChangeKind.Renamed:
-                        if (!string.IsNullOrWhiteSpace(operation.OldPath))
-                        {
-                            DeleteTarget(clientPath, operation.OldPath);
-                            log("删除旧路径：" + operation.OldPath);
-                        }
-                        await DownloadFileAsync(clientPath, operation.Path, preview.LatestVersion, ct);
-                        log("重命名/写入：" + operation.Path);
-                        break;
-                    default:
-                        await DownloadFileAsync(clientPath, operation.Path, preview.LatestVersion, ct);
-                        log("写入：" + operation.Path);
-                        break;
-                }
-            }
-
-            AppEnvironment.WriteVersion(clientPath, preview.LatestVersion);
-            progress(95, "写入 version.txt");
-            log("已更新到 " + preview.LatestVersion);
+            progress(10, "建立 Git 增量连接");
+            log("开始 Git 增量 fetch" + (string.IsNullOrWhiteSpace(preview.LocalVersion) ? "" : "，have=" + preview.LocalVersion));
+            var result = await _git.UpdateAsync(
+                clientPath,
+                preview.LocalVersion,
+                log,
+                (value, phase) => progress(10 + Math.Min(85, value * 85 / 100), phase),
+                ct);
+            log($"Git 快照完成：{result.Commit}，{result.Files} 个文件，shallow={result.Shallow}");
+            progress(98, "写入完成");
             return true;
         }
         catch (Exception e)
@@ -161,25 +132,15 @@ public sealed class ClientService
                 log("目标目录不是空目录：" + target);
                 return false;
             }
-            progress(5, "获取最新提交");
-            var hash = await _repository.GetLatestHashAsync("main", ct);
-            if (string.IsNullOrWhiteSpace(hash))
-            {
-                log("无法获取仓库最新提交。");
-                return false;
-            }
-            log("最新提交：" + hash);
-            progress(10, "下载客户端归档");
-            var downloadProgress = new Progress<(long Done, long Total)>(p =>
-            {
-                var percent = p.Total > 0 ? (int)(p.Done * 100 / p.Total) : 0;
-                progress(10 + Math.Min(75, percent * 75 / 100), "下载客户端归档");
-            });
-            await _repository.InstallArchiveAsync(target, hash, downloadProgress, ct);
-            progress(95, "写入 version.txt");
-            AppEnvironment.WriteVersion(target, hash);
+            progress(5, "连接 Git 仓库");
+            var result = await _git.InstallAsync(
+                target,
+                log,
+                (value, phase) => progress(5 + Math.Min(90, value * 90 / 100), phase),
+                ct);
+            progress(96, "保存客户端路径");
             AppEnvironment.SaveClientPath(target);
-            log("客户端安装完成：" + target);
+            log($"客户端安装完成：{target} @ {result.Commit}，{result.Files} 个文件");
             return true;
         }
         catch (Exception e)
@@ -206,22 +167,14 @@ public sealed class ClientService
             optionsBackup = OptionsBackupService.Create(clientPath);
             if (optionsBackup) log("已备份 options.txt");
             pcl.Unlock();
-            progress(5, "获取最新提交");
-            var hash = await _repository.GetLatestHashAsync("main", ct);
-            if (string.IsNullOrWhiteSpace(hash))
-            {
-                log("无法获取仓库最新提交。");
-                return false;
-            }
-            progress(10, "重新拉取客户端");
-            var downloadProgress = new Progress<(long Done, long Total)>(p =>
-            {
-                var percent = p.Total > 0 ? (int)(p.Done * 100 / p.Total) : 0;
-                progress(10 + Math.Min(80, percent * 80 / 100), "重新拉取客户端");
-            });
-            await _repository.InstallArchiveAsync(clientPath, hash, downloadProgress, ct);
-            AppEnvironment.WriteVersion(clientPath, hash);
-            log("重新拉取完成：" + hash);
+            progress(5, "连接 Git 仓库");
+            var result = await _git.RecoverAsync(
+                clientPath,
+                log,
+                (value, phase) => progress(5 + Math.Min(90, value * 90 / 100), phase),
+                ct);
+            log($"Git 快照恢复完成：{result.Commit}，{result.Files} 个文件");
+            progress(98, "恢复完成");
             return true;
         }
         catch (Exception e)

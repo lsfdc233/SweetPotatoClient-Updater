@@ -1,6 +1,6 @@
 # 开发规则
 
-> 适用：SweetPotatoClient-Manager `v0.2.2-02202` 及以后  
+> 适用：SweetPotatoClient-Manager `v0.2.3-02202` 及以后  
 > 旧版更新器（≤ `v0.0.7-00731`）的规则见 [old-version/development-rules.md](old-version/development-rules.md)，两者不要混用。
 
 ## 1. 项目边界
@@ -9,18 +9,20 @@
 
 必须保持：
 
-- 客户端安装/更新不执行 Git 命令。
+- 不调用 Git 可执行文件，不打包 Git/MinGit。
+- 客户端安装/更新使用内置的 **Git smart HTTP v2 fetch**（`Services/Git/`）。
+- 不创建 `.git` 对象库；只保留 `.sweetpotato/manifest.json` 与 `.sweetpotato/trees/*.tree`。
 - 不引入 Java/JRE/JDK、Gradle、Compose、Miuix、WebUI。
 - 不使用自解压启动器。
 - 客户端版本事实来源是 `version.txt`（40 位提交哈希）。
-- 仓库通过 Forgejo/Gitea HTTP API 访问。
+- 客户端仓库通过 Git smart HTTP v2 + Forgejo compare API 访问。
 
 可以保留的历史兼容代码：
 
 - 读取旧 `.git` 并迁移为 `version.txt`；
 - 读取旧 `SweetPotatoClient_*` 环境变量后删除。
 
-不得因为“兼容”重新把 Git/Java 变成运行依赖。
+不得因为“兼容”重新把 **Git 可执行文件**、MinGit 或 Java 变成运行依赖；允许使用 Git 协议本身。
 
 ## 2. 分支与提交
 
@@ -66,7 +68,7 @@ vMAJOR.MINOR.PATCH-NNNNN
 示例：
 
 ```text
-v0.2.2-02202
+v0.2.3-02202
 ```
 
 - `02202` 为 5 位构建号。
@@ -78,7 +80,7 @@ v0.2.2-02202
 `VERSION` 是版本唯一来源：
 
 ```text
-v0.2.2-02202
+v0.2.3-02202
 ```
 
 发布前必须同步以下位置：
@@ -112,7 +114,8 @@ v0.2.2-02202
 | `v0.2.0-02002` | `d0e1878` | 原 `v0.2.0-03002` |
 | `v0.2.1-02107` | `959fdb1` | 原 `v0.2.0-03003` |
 | `v0.2.2-02201` | `4439b35` | 首次启动/恢复/通知 |
-| `v0.2.2-02202` | `3387f3d` | 自包含 WinAppSDK |
+| `v0.2.3-02202` | `3387f3d` | 自包含 WinAppSDK |
+| `v0.2.3-02202` | 待提交 | 内置 Git v2 流式 fetch |
 
 `94fac7e`（WinUI 主重构）和 `01d5e29`（更新确认/发布目录修正）在 tag 修正后没有 release tag，但仍是 `main` 历史的一部分。
 
@@ -173,6 +176,27 @@ if (!full.StartsWith(root + Path.DirectorySeparatorChar, ...))
 - 通知失败只写日志，不影响主流程。
 - 新增长任务时至少考虑：开始、成功、失败三类通知。
 - 不要在通知里放敏感路径/凭据。
+
+### 4.6 Git 流式协议
+
+- 协议实现只能放在 `Services/Git/`，不得从页面直接发 pkt-line/HTTP 请求。
+- 新增 fetch 行为必须优先参考本地 Git 源码：
+  - `Documentation/gitprotocol-v2.adoc`
+  - `Documentation/gitformat-pack.adoc`
+- 当前只实现 `ls-refs` + `fetch`，不实现 push/merge/rebase/完整历史。
+- 默认不请求 `thin-pack`；因为客户端没有 `.git` 对象库，无法补 thin pack 的基对象。
+- pack 必须支持：
+  - `OBJ_COMMIT/TREE/BLOB/TAG`
+  - `OFS_DELTA`
+  - `REF_DELTA`
+- 不得把完整 pack 或全部 blob 长期保存在内存。
+- `.sweetpotato/manifest.json` 是更新删除/重命名的依据，不能只写 `version.txt`。
+- tree 缓存只保存 tree 对象，不保存 blob 历史。
+- 修改 fetch/pack 后必须验证：
+  - 完整空目录安装
+  - 旧 commit → 最新 commit 增量
+  - 删除文件、options.txt 保留、manifest 更新
+  - 失败时回退完整快照
 
 ## 5. 构建与安装包
 
@@ -236,18 +260,22 @@ dist\SweetPotatoClient-Manager\
 发布前至少执行：
 
 1. `dotnet build -c Release -r win-x64` 无错误。
-2. `publish.ps1` 输出目录包含 `SweetPotatoClient-Manager.exe`、`icon.ico`、`Microsoft.WindowsAppRuntime.dll`。
+2. `publish.ps1` 输出目录包含 `SweetPotatoClient-Manager.exe`、`icon.ico`、`Microsoft.WindowsAppRuntime.dll`、`ICSharpCode.SharpZipLib.dll`，且不包含 `Config`。
 3. 删除/重命名 `Config` 后启动：出现首次启动设置，可保存玩家名/客户端路径。
 4. 有客户端时启动默认进入 **总览**。
 5. 旧 `.git` 客户端：迁移后 `version.txt` 正确、`.git` 消失。
 6. 无 `version.txt` 客户端：出现版本恢复提示。
-7. 有客户端且版本合法：检查更新显示提交标题/消息/文件变更。
-8. 更新后 `options.txt` 保留，PCL 配置回锁。
-9. 通知注册日志出现，关键动作能弹出原生通知。
-10. 安装版（Program Files）配置写入 `%LOCALAPPDATA%`，路径页可打开。
-11. Inno 安装/卸载正常；安装后 exe 签名有效。
-12. 检查 `git status` 无构建产物/证书泄漏。
-
+7. 完整空目录 Git fetch 安装：无 `.git`、有 `.sweetpotato/manifest.json`、文件数正确。
+8. 旧快照 → 最新快照增量 fetch：pack 对象数远小于完整包，新增/删除文件正确。
+9. 增量更新后：
+   - `version.txt` = 最新 commit
+   - manifest 的 commit/tree 更新
+   - `options.txt` 内容保留
+   - PCL 配置回锁
+10. 通知注册日志出现，关键动作能弹出原生通知。
+11. 安装版（Program Files）配置写入 `%LOCALAPPDATA%`，路径页可打开。
+12. Inno 安装/卸载正常；安装后 exe 签名有效。
+13. 检查 `git status` 无构建产物/证书泄露。
 ## 7. 文档规则
 
 - 当前版本文档放在 `docs/`：
