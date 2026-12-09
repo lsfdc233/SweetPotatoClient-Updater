@@ -141,6 +141,9 @@ public sealed class GitSmartHttpClient
         bool deepenOne,
         string tempDir,
         IProgress<(long Done, long Total)>? packProgress = null,
+        bool allowThinPack = false,
+        Func<string, GitObjectRecord?>? localObjects = null,
+        bool filterBlobNone = false,
         CancellationToken ct = default)
     {
         var body = PktLineWriter.Build(w =>
@@ -156,8 +159,9 @@ public sealed class GitSmartHttpClient
                 if (shallowHave) w.Data($"shallow {have}\n");
             }
             if (deepenOne) w.Data("deepen 1\n");
+            if (filterBlobNone) w.Data("filter blob:none\n");
             w.Data("ofs-delta\n");
-            // 不请求 thin-pack：需要独立 pack，避免依赖本地 .git 对象库。
+            if (allowThinPack) w.Data("thin-pack\n");
             w.Data("done\n");
             w.Flush();
         });
@@ -188,11 +192,13 @@ public sealed class GitSmartHttpClient
         }
 
         var sideband = new SidebandPackStream(reader);
-        var store = new GitObjectStore(tempDir);
+        var checksum = new PackChecksumStream(sideband);
+        var store = new GitObjectStore(tempDir, localObjects);
         try
         {
-            var pack = new GitPackReader(sideband, store);
+            var pack = new GitPackReader(checksum, store);
             await Task.Run(() => pack.Read(packProgress), ct);
+            checksum.Verify();
             sideband.Drain();
             return new GitFetchResult { Commit = want, Store = store };
         }

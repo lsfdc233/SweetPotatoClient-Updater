@@ -36,18 +36,31 @@ public sealed class GitObjectStore : IDisposable
     private readonly Dictionary<long, GitObjectRecord> _byOffset = new();
     private readonly List<PendingDelta> _pending = new();
     private readonly string _tempDir;
+    private readonly Func<string, GitObjectRecord?>? _localResolver;
 
-    public GitObjectStore(string tempDir)
+    public GitObjectStore(string tempDir, Func<string, GitObjectRecord?>? localResolver = null)
     {
         _tempDir = Path.Combine(tempDir, "objects-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_tempDir);
+        _localResolver = localResolver;
     }
 
     public IReadOnlyDictionary<string, GitObjectRecord> Objects => _objects;
     public string TempDirectory => _tempDir;
 
-    public bool TryGet(string sha, out GitObjectRecord record) =>
-        _objects.TryGetValue(sha, out record!);
+    public bool TryGet(string sha, out GitObjectRecord record)
+    {
+        if (_objects.TryGetValue(sha, out record!)) return true;
+        var local = _localResolver?.Invoke(sha);
+        if (local != null)
+        {
+            _objects[sha] = local;
+            record = local;
+            return true;
+        }
+        record = null!;
+        return false;
+    }
 
     public bool TryGetOffset(long offset, out GitObjectRecord record) =>
         _byOffset.TryGetValue(offset, out record!);
@@ -74,7 +87,7 @@ public sealed class GitObjectStore : IDisposable
             {
                 var pending = remaining[i];
                 GitObjectRecord? baseObject = null;
-                if (pending.BaseSha != null && _objects.TryGetValue(pending.BaseSha, out var bySha))
+                if (pending.BaseSha != null && TryGet(pending.BaseSha, out var bySha))
                 {
                     baseObject = bySha;
                 }

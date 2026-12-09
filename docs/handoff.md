@@ -1,14 +1,14 @@
 # 当前状态与交接
 
-> 功能版本：`v0.2.3-02202`  
-> 代码基线：`main` @ `42ab257`，tag `v0.2.3-02202`  
+> 功能版本：`v0.2.4-02301`  
+> 代码基线：`main` @ `42ab257`，tag `v0.2.4-02301`  
 > 整理时间：2026-12-09
 
 ## 1. 当前代码与产物
 
 | 项目 | 状态 |
 |---|---|
-| 当前版本 | `v0.2.3-02202` |
+| 当前版本 | `v0.2.4-02301` |
 | 分支 | `main` |
 | 客户端安装/更新 | 内置 Git smart HTTP v2 fetch |
 | 无 Git 可执行文件 | 是 |
@@ -54,7 +54,7 @@ D:\minecraft\.minecraft\versions\SweetPotatoClient\SweetPotatoClient-Manager.lnk
 
 ```text
 SweetPotatoClient-Manager.exe
-版本：v0.2.3-02202
+版本：v0.2.4-02301
 签名：Valid
 自包含 Windows App SDK：是
 SharpZipLib：已随目录分发
@@ -108,7 +108,7 @@ PCL config.v1.yml：只读锁定
 3. Manager 自更新仍需要 Release 提供 WinUI 目录 zip。
 4. `version.txt` 损坏时的**完整 Git 恢复**尚未对真实客户端端到端执行；完整 Git 安装流程已验证。
 5. 自签名证书在其他玩家电脑默认不受信任。
-6. tag `v0.2.3-02202` 已创建并指向 `42ab257`。
+6. tag `v0.2.4-02301` 已创建并指向 `42ab257`。
 7. 文档中的版本/产物信息需要在最终提交后复核。
 
 ## 6. 文档位置

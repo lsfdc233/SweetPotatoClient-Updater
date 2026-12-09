@@ -43,6 +43,7 @@ public sealed class ManifestStore
     public string StateDirectory { get; }
     public string ManifestPath { get; }
     public string TreesDirectory { get; }
+    public string CommitsDirectory { get; }
 
     public ManifestStore(string clientPath)
     {
@@ -50,6 +51,7 @@ public sealed class ManifestStore
         StateDirectory = Path.Combine(ClientPath, ".sweetpotato");
         ManifestPath = Path.Combine(StateDirectory, "manifest.json");
         TreesDirectory = Path.Combine(StateDirectory, "trees");
+        CommitsDirectory = Path.Combine(StateDirectory, "commits");
     }
 
     public SweetPotatoManifest? Load()
@@ -74,9 +76,39 @@ public sealed class ManifestStore
     {
         Directory.CreateDirectory(StateDirectory);
         Directory.CreateDirectory(TreesDirectory);
+        Directory.CreateDirectory(CommitsDirectory);
         var temp = ManifestPath + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(manifest, JsonOptions));
         File.Move(temp, ManifestPath, true);
+    }
+
+    public void WriteCommit(string sha, byte[] data)
+    {
+        Directory.CreateDirectory(CommitsDirectory);
+        var path = Path.Combine(CommitsDirectory, sha + ".commit");
+        if (!File.Exists(path)) File.WriteAllBytes(path, data);
+    }
+
+    public void PruneCommits(IEnumerable<string> keepCommitShas)
+    {
+        try
+        {
+            if (!Directory.Exists(CommitsDirectory)) return;
+            var keep = new HashSet<string>(
+                keepCommitShas.Select(s => s + ".commit"),
+                StringComparer.OrdinalIgnoreCase);
+            foreach (var file in Directory.EnumerateFiles(CommitsDirectory, "*.commit"))
+            {
+                if (!keep.Contains(Path.GetFileName(file)))
+                {
+                    try { File.Delete(file); } catch { }
+                }
+            }
+        }
+        catch
+        {
+            // 缓存清理失败不影响更新
+        }
     }
 
     public void PruneTrees(IEnumerable<string> keepTreeShas)

@@ -38,6 +38,12 @@ if (-not $SkipSign) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
+# Manager 自更新需要目录 zip，且必须在 exe 签名后生成。
+$releaseZip = Join-Path $Root ("dist\SweetPotatoClient-Manager-" + $version + ".zip")
+if (Test-Path $releaseZip) { Remove-Item $releaseZip -Force }
+Compress-Archive -Path (Join-Path $Root "dist\SweetPotatoClient-Manager\*") -DestinationPath $releaseZip -CompressionLevel Optimal
+Write-Host "Release zip: $releaseZip"
+
 $iscc = "D:\lsfdc\IDE\Inno Setup 7\ISCC.exe"
 if (-not (Test-Path $iscc)) {
     throw "找不到 Inno Setup 7：$iscc"
@@ -66,3 +72,4 @@ Write-Host "  App:       $AppExe"
 Write-Host "  Installer: $Installer"
 Write-Host "  App size:  $appSize MB"
 Write-Host "  Setup size:$installerSize MB"
+Write-Host "  Update zip:$releaseZip"

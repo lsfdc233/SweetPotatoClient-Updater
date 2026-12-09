@@ -2,7 +2,7 @@
 
 本目录是 **SweetPotatoClient-Manager**（WinUI 3 / C# 原生管理器）的当前技术文档、更新日志和开发规则。
 
-> 当前版本：`v0.2.3-02202`  
+> 当前版本：`v0.2.4-02301`  
 > 代码基线：`main` @ `42ab257`（Git 流式 fetch；文档提交后 HEAD 会前进）  
 > 最后整理：2026-12-09
 
@@ -11,7 +11,7 @@
 | 文档 | 内容 | 适合谁 |
 |---|---|---|
 | [technical.md](technical.md) | 架构、启动流程、配置、安装/更新/恢复、仓库 API、构建与安装包 | 接手开发、排查问题 |
-| [changelog.md](changelog.md) | `v0.0.8-00802` → `v0.2.3-02202` 的逐版本变更 | 发布、回滚、追问题 |
+| [changelog.md](changelog.md) | `v0.0.8-00802` → `v0.2.4-02301` 的逐版本变更 | 发布、回滚、追问题 |
 | [development-rules.md](development-rules.md) | 版本号、Tag、提交、源码约定、构建/签名、测试与文档规则 | 所有开发者 |
 | [handoff.md](handoff.md) | 当前部署、产物哈希、已验证事实、未完成事项 | 接手/新会话 |
 | [old-version/README.md](old-version/README.md) | `≤ v0.0.7-00731` 旧 Java 更新器文档索引 | 查历史实现 |
@@ -42,19 +42,27 @@ SweetPotatoClient 的 Windows 原生管理器，负责：
 客户端版本同时记录在 version.txt（40 位提交哈希）
 ```
 
+### v0.2.4-02301 新增
+
+- v0.2.3 已切换为内置 Git 协议流式 pack
+- 增量更新只传输变更对象；无缺失基对象时实测 `8e87926 → ce095560` 仅 22 个 pack 对象
+- 新增 thin-pack 支持与本地基对象解析
+- 新增 pack SHA-1 流式校验
+- 旧客户端无 manifest：先 `filter blob:none` 只拉 tree 建立基线
+- 构建脚本生成 Manager 自更新目录 zip
+- 不再下载完整 archive zip
+
 ### v0.2.3-02202 新增
 
-- 安装/更新改为内置 Git 协议流式 pack
-- 增量更新只传输变更对象，实测旧版 8e87926 → 最新仅 22 个 pack 对象、约 2.5 秒
-- 不再下载完整 archive zip
-- `.sweetpotato/manifest.json` 记录文件清单，`.sweetpotato/trees` 缓存未变更子树
-- 旧客户端没有 manifest 时回退完整 Git 快照建立基线
+- 安装/更新改为内置 Git smart HTTP v2 fetch
+- `.sweetpotato/manifest.json` + `.sweetpotato/trees` 缓存
+- 旧客户端没有 manifest 时建立基线
 
 ## 3. 当前版本与产物
 
 | 项目 | 值 |
 |---|---|
-| 当前版本 | `v0.2.3-02202` |
+| 当前版本 | `v0.2.4-02301` |
 | 程序目标 | `net10.0-windows10.0.19041.0`，WinUI 3 |
 | 最低系统 | Windows 10 1809+，x64 |
 | .NET | 自包含 |
@@ -72,7 +80,7 @@ SweetPotatoClient 的 Windows 原生管理器，负责：
 Required components of the Windows App Runtime are missing
 ```
 
-`v0.2.2-02202` 将 `WindowsAppSDKSelfContained` 设为 `true`，Windows App SDK 运行时随程序目录分发，因此安装包从约 33.8 MB 增大到约 60.78 MB；`v0.2.3-02202` 保持自包含。
+`v0.2.2-02202` 将 `WindowsAppSDKSelfContained` 设为 `true`，Windows App SDK 运行时随程序目录分发，因此安装包从约 33.8 MB 增大到约 60.78 MB；`v0.2.4-02301` 保持自包含。
 
 ## 4. 快速入口
 

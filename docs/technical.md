@@ -1,6 +1,6 @@
 # 技术文档
 
-> 适用：SweetPotatoClient-Manager `v0.2.3-02202`  
+> 适用：SweetPotatoClient-Manager `v0.2.4-02301`  
 > 代码基线：`main` @ `42ab257`（Git 流式协议实现）；文档提交后 HEAD 会前进  
 > 旧版（≤ `v0.0.7-00731`）请看 [old-version/technical.md](old-version/technical.md)，不要混用。
 
@@ -269,8 +269,8 @@ done
 
 关键点：
 
-- **不请求 `thin-pack`**，避免 pack 引用本地没有的对象。
-- 不请求 `filter`，避免额外缺对象。
+- 有 manifest、且本地存在可解析的对象时，增量请求 `thin-pack`；缺失基对象从 manifest/tree/commit 缓存解析。
+- 无 manifest 的旧客户端：先用 `filter blob:none` + `deepen 1` 只拉 tree，建立基线 manifest，再走增量。
 - `deepen 1` 只用于安装/完整快照；增量更新不加深。
 - `shallow <local>` 告诉服务端本地只有当前快照，没有父提交。
 - 服务器返回的 packfile 段固定用 side-band-64k 多路复用。
@@ -311,7 +311,7 @@ OBJ_REF_DELTA (7)
 - REF_DELTA：记录前向引用，全部对象读完后解析。
 - delta 指令支持 copy/insert，校验 base size/result size。
 - 每个对象重新计算 Git SHA-1。
-- pack 末尾 20 字节校验和目前读取但不校验。
+- `PackChecksumStream` 在流式读取时保留最后 20 字节作为 trailer，增量计算其余字节的 SHA-1；读完 pack 后校验 trailer。
 - tree/commit/tag 保留在内存；blob 落到临时目录，避免整包进 RAM。
 
 ### 6.7 tree 解析
@@ -424,26 +424,50 @@ manifest 保存：
 
 `options.txt` 在更新时跳过写入和删除，保持本地设置。
 
-### 8.4 回退
+### 8.4 旧客户端基线
+
+没有 manifest 时不再直接下载完整 2.3 GB：
+
+```text
+tree-only fetch（filter blob:none + deepen 1）
+→ 解析旧 commit 的 tree
+→ 写 manifest（path → blob）
+→ 再执行增量 fetch
+```
+
+实测 tree-only 基线：
+
+```text
+对象：561（1 commit + 560 tree）
+耗时：约 0.4 秒
+```
+
+如果旧客户端目录缺少上游 tracked 文件（例如历史删除的 `git/` 目录），thin pack 的基对象无法从本地恢复，客户端会回退完整 Git 快照；完成一次后 `.sweetpotato` 和文件恢复完整，后续更新可走增量。
+
+### 8.5 回退
 
 以下情况回退 **完整 Git 快照**：
 
-- 没有 manifest（旧客户端首次迁移）
+- tree-only 基线失败
 - tree 缓存缺对象
-- 增量 pack 缺少基对象
-- pack 解析异常
+- thin pack 基对象既不在 pack，也不在 manifest/tree/commit 缓存
+- pack 解析/校验异常
 
 完整快照仍走 Git fetch（`deepen 1`），不回到 archive zip。
 
-### 8.5 实测
+### 8.6 实测
 
 ```text
 旧客户端：8e87926b7ec304f952e717a7f355738cbe0d9fd9
 最新：    ce095560b2916a0886198d17342ea24a41591ebd
-增量 pack 对象：22
+增量 pack 对象：22（无 thin 时）
 增量 fetch + checkout：约 2.5 秒
-结果：新 mod 写入，旧 mod 删除，options.txt 保留，version.txt/manifest 更新
+tree-only 基线：561 objects / 约 0.4 秒
 ```
+
+真实客户端此前删除了 `git/` 目录，而旧 tree 仍跟踪其中文件，因此首次从 `8e87926` 更新会因缺少 thin 基对象回退完整快照（约 2.3 GB、数分钟）；这是“本地文件不完整”的一次性修复，之后 manifest/文件完整即可增量。
+
+结果：新 mod 写入，旧 mod 删除，options.txt 保留，version.txt/manifest 更新。
 
 ## 9. 版本缺失/损坏恢复
 
@@ -626,7 +650,7 @@ Source: "...\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 ## 16. 构建尺寸参考
 
-`v0.2.3-02202` 自包含：
+`v0.2.4-02301` 自包含：
 
 ```text
 dist：约 216.94 MB / 520 文件
@@ -642,13 +666,13 @@ dist：约 115.98 MB / 238 文件
 
 ## 17. 已知限制与注意事项
 
-1. 只实现 fetch；不支持 push、merge、rebase、完整历史。
-2. 不请求 `thin-pack`；服务器必须返回自包含 pack。
-3. pack 末尾 SHA-1 校验和目前只读取不验证。
-4. 暂不处理 submodule/gitlink、symlink 的 Windows 语义。
-5. 增量更新依赖 `.sweetpotato`；缺失时回退完整 Git 快照。
-6. 恢复是覆盖式，不删除 manifest 之外的本地额外文件。
-7. Manager 自更新仍要求 Release 提供 WinUI 目录 zip。
-8. 自签名证书其他机器可能显示未知发布者。
-9. 客户端仓库约 2.3 GB，首次安装/恢复耗时取决于网络。
+1. **范围限制（有意）**：只实现 fetch；push、merge、rebase、完整历史不属于 Manager 职责，不引入。
+2. thin-pack 已支持；若基对象既不在 pack，也不在 manifest/tree/commit 缓存，回退完整 Git 快照。
+3. submodule/gitlink、Windows symlink 语义尚未实现；遇到 `160000` 会跳过。
+4. 没有 manifest 时先用 tree-only 基线；若本地缺少 tracked 文件，仍可能回退完整快照。
+5. 恢复是覆盖式，不删除 manifest 之外的本地额外文件。
+6. Manager 自更新要求 Release 上传构建脚本生成的 WinUI 目录 zip；代码已支持，资产上传是发布步骤。
+7. 自签名证书其他机器可能显示未知发布者。
+8. 客户端仓库约 2.3 GB，首次安装/恢复耗时取决于网络。
+9. 真实客户端从 `8e87926` 首次更新可能因缺少 `git/` tracked 文件回退完整快照。
 10. `v0.2.2-02201` 及更早的 framework-dependent 安装包仍依赖 Windows App Runtime；应使用 `v0.2.2-02202` 及以后。

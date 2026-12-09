@@ -1,4 +1,4 @@
-# 更新日志（v0.0.8-00802 → v0.2.3-02202）
+# 更新日志（v0.0.8-00802 → v0.2.4-02301）
 
 > 当前版本文档。`≤ v0.0.7-00731` 的旧 Java 更新器日志见
 > [old-version/changelog.md](old-version/changelog.md)。
@@ -23,6 +23,7 @@
 | `v0.2.2-02201` | `4439b35` | 首次启动、版本恢复、原生通知 | WinUI 3 |
 | `v0.2.2-02202` | `3387f3d` | Windows App SDK 自包含，修复缺运行时 | WinUI 3 |
 | `v0.2.3-02202` | `42ab257` | 内置 Git smart HTTP v2 流式 fetch | WinUI 3 |
+| `v0.2.4-02301` | 待提交 | thin-pack、pack 校验、tree-only 基线、Release zip | WinUI 3 |
 
 > `v0.0.8-00802` 的 tag 指向 `48bf0af`；该版本的功能提交从 `17d35b1` 开始，随后有 `cabc7c3`、`b6c9503`、`bf69177`、`f509461`、`38daf84` 等修复。
 
@@ -230,13 +231,30 @@ Version 1.8 (MSIX package version >= 8000.994.2142.0)
   - `manifest.json`：commit/tree/path→blob 清单
   - `trees/*.tree`：未变更子树缓存
 - 安装：完整 Git 浅 fetch；更新：有 manifest 时只 fetch 变更对象。
-- 旧客户端无 manifest：首次更新回退完整 Git 快照建立基线。
+- 旧客户端无 manifest：先用 `filter blob:none` tree-only fetch 建立基线，再走增量；本地缺少 tracked 文件时可回退完整快照。
 - 新增 SharpZipLib 仅用于 pack zlib 解压。
 - 实测：
   - 完整浅安装：约 172–202 秒，约 6030–6035 个 tracked 文件
-  - `8e87926 → ce095560` 增量：22 个 pack 对象，约 2.5 秒
+  - `8e87926 → ce095560` 增量（无 thin）：22 个 pack 对象，约 2.5 秒
+  - tree-only 基线：561 个对象（commit+tree），约 0.4 秒
   - 新增 mod 写入、旧 mod 删除、options 保留、manifest/version 更新
 - 发布目录排除开发机 `Config`，避免安装包携带测试配置。
+
+### v0.2.4-02301：流式协议健壮性
+
+- 支持 `thin-pack`：
+  - 有 manifest 时请求 thin pack。
+  - 缺失基对象从 `.sweetpotato/manifest.json`、tree 缓存、commit 缓存解析。
+  - 仍缺失时回退完整 Git 快照。
+- pack 校验：
+  - 新增 `PackChecksumStream`，流式保留最后 20 字节 trailer，计算并验证 pack SHA-1。
+- 旧客户端基线：
+  - `filter blob:none` + `deepen 1` 只拉 tree，建立 manifest，避免首次直接 2.3 GB。
+  - 本地缺少上游 tracked 文件（例如删除的 `git/` 目录）时，thin 基对象无法恢复，仍回退完整快照。
+- 构建：
+  - `build-installer.ps1` 在签名应用后生成 Manager 自更新目录 zip：
+    `dist/SweetPotatoClient-Manager-v0.2.4-02301.zip`。
+- 文档同步更新 Git 协议、thin、校验、基线、Release zip 说明。
 
 ## 三、Tag 修正记录
 
@@ -264,6 +282,7 @@ Version 1.8 (MSIX package version >= 8000.994.2142.0)
 | `v0.2.2-02201` | `4439b35` | 首次启动/恢复/通知 |
 | `v0.2.2-02202` | `3387f3d` | 自包含 Windows App SDK |
 | `v0.2.3-02202` | `42ab257` | 内置 Git smart HTTP v2 流式 fetch |
+| `v0.2.4-02301` | 待提交 | thin、校验、tree-only 基线、Release zip |
 
 ## 四、已修复的历史问题
 
@@ -291,7 +310,7 @@ Version 1.8 (MSIX package version >= 8000.994.2142.0)
 5. 旧 Git 迁移只删 `.git`，不处理客户端内其他 Git 辅助目录。
 6. 安装版配置在 `%LOCALAPPDATA%`，卸载不会自动删除。
 7. 旧 tag 已按产品要求重指/删除，历史提交可能没有 tag。
-8. `v0.2.2-02201` 安装包仍依赖运行时，必须使用 `02202` 及以上；`v0.2.3-02202` 为当前 Git 流式版本。
+8. `v0.2.2-02201` 安装包仍依赖运行时，必须使用 `02202` 及以上；`v0.2.4-02301` 为当前 Git 流式版本。
 
 ## 六、后续建议
 

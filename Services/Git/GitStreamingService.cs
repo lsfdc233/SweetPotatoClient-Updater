@@ -105,17 +105,41 @@ public sealed class GitStreamingService
     {
         var manifestStore = new ManifestStore(target);
         var manifest = manifestStore.Load();
-        if (manifest == null || string.IsNullOrWhiteSpace(manifest.Commit))
-        {
-            log("没有 .sweetpotato manifest，使用完整快照建立基线。");
-            return await InstallSnapshotOverExistingAsync(target, log, progress, ct);
-        }
+        var local = string.IsNullOrWhiteSpace(localCommit)
+            ? AppEnvironment.ReadVersion(target)
+            : localCommit;
 
-        var local = string.IsNullOrWhiteSpace(localCommit) ? manifest.Commit : localCommit;
         progress(5, "连接 Git 仓库");
         var client = new GitSmartHttpClient(_gitUrl);
         await client.DiscoverAsync(ct);
         var reference = await client.GetMainRefAsync("main", ct);
+
+        if (manifest == null || string.IsNullOrWhiteSpace(manifest.Commit))
+        {
+            if (!string.IsNullOrWhiteSpace(local) && local.Length == 40)
+            {
+                log("没有 .sweetpotato manifest，先 tree-only fetch 建立基线。");
+                try
+                {
+                    if (await TryBootstrapManifestAsync(client, target, local, log, progress, ct))
+                    {
+                        manifest = manifestStore.Load();
+                    }
+                }
+                catch (Exception e)
+                {
+                    log("tree-only 基线失败：" + e.Message);
+                }
+            }
+
+            if (manifest == null)
+            {
+                log("没有可用的基线，使用完整 Git 快照。");
+                return await FetchFullSnapshotOverExistingAsync(client, target, reference.Sha, log, progress, ct);
+            }
+            local = manifest.Commit;
+        }
+
         if (string.Equals(reference.Sha, local, StringComparison.OrdinalIgnoreCase))
         {
             return new GitSnapshotResult
@@ -146,6 +170,67 @@ public sealed class GitStreamingService
         {
             log("增量 Git 快照失败，回退完整快照：" + e.Message);
             return await FetchFullSnapshotOverExistingAsync(client, target, reference.Sha, log, progress, ct);
+        }
+    }
+
+    private async Task<bool> TryBootstrapManifestAsync(
+        GitSmartHttpClient client,
+        string target,
+        string commit,
+        Action<string> log,
+        Action<int, string> progress,
+        CancellationToken ct)
+    {
+        var root = Path.Combine(AppEnvironment.TempRoot, "git-baseline-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        GitFetchResult? fetch = null;
+        try
+        {
+            progress(10, "tree-only 基线 fetch");
+            fetch = await client.FetchAsync(
+                commit,
+                null,
+                false,
+                true,
+                root,
+                new Progress<(long Done, long Total)>(p =>
+                {
+                    var percent = p.Total > 0 ? 10 + (int)(p.Done * 70 / p.Total) : 10;
+                    progress(Math.Min(80, percent), $"基线 tree {p.Done}/{p.Total}");
+                }),
+                allowThinPack: false,
+                localObjects: null,
+                filterBlobNone: true,
+                ct: ct);
+
+            var commitObject = fetch.Store.Objects.Values.FirstOrDefault(
+                o => o.Type == GitObjectType.Commit && o.Sha.Equals(commit, StringComparison.OrdinalIgnoreCase));
+            if (commitObject == null) throw new MissingGitObjectException(commit);
+            var treeSha = GitCommitParser.ReadTreeSha(commitObject.ReadBytes());
+            var manifestStore = new ManifestStore(target);
+            manifestStore.WriteCommit(commit, commitObject.ReadBytes());
+            var resolver = new GitTreeResolver(fetch.Store, manifestStore.TreesDirectory);
+            var files = resolver.Resolve(treeSha);
+            manifestStore.Save(new SweetPotatoManifest
+            {
+                Commit = commit,
+                Tree = treeSha,
+                Shallow = true,
+                Files = files.ToDictionary(
+                    pair => pair.Key,
+                    pair => new ManifestFile { Blob = pair.Value.BlobSha, Mode = pair.Value.Mode },
+                    StringComparer.OrdinalIgnoreCase),
+            });
+            manifestStore.PruneTrees(resolver.UsedTrees);
+            manifestStore.PruneCommits(new[] { commit });
+            progress(85, "tree-only 基线完成");
+            log($"tree-only 基线：{files.Count} 个文件，tree={treeSha}");
+            return true;
+        }
+        finally
+        {
+            fetch?.Store.Dispose();
+            try { Directory.Delete(root, true); } catch { }
         }
     }
 
@@ -224,6 +309,12 @@ public sealed class GitStreamingService
                 progress(Math.Min(85, percent), $"解析 pack 对象 {p.Done}/{p.Total}");
             });
 
+            var localObjects = CreateLocalObjectResolver(target, oldManifest);
+            var allowThinPack = !deepenOne &&
+                                !string.IsNullOrWhiteSpace(have) &&
+                                localObjects != null;
+            if (allowThinPack) log("请求 thin-pack；缺失基对象从 .sweetpotato 本地清单解析。");
+
             fetch = await client.FetchAsync(
                 want,
                 have,
@@ -231,6 +322,9 @@ public sealed class GitStreamingService
                 deepenOne,
                 root,
                 downloadProgress,
+                allowThinPack,
+                localObjects,
+                false,
                 ct);
 
             var commitObject = fetch.Store.Objects.Values.FirstOrDefault(
@@ -264,8 +358,10 @@ public sealed class GitStreamingService
                     StringComparer.OrdinalIgnoreCase),
             };
             var manifestStore = new ManifestStore(target);
+            manifestStore.WriteCommit(want, commitObject.ReadBytes());
             manifestStore.Save(manifest);
             manifestStore.PruneTrees(treeResolver.UsedTrees);
+            manifestStore.PruneCommits(new[] { want });
             AppEnvironment.WriteVersion(target, want);
             progress(99, "Git 快照完成");
             return new GitSnapshotResult
@@ -330,6 +426,105 @@ public sealed class GitStreamingService
             if (File.Exists(full)) File.Delete(full);
             DeleteEmptyParents(target, Path.GetDirectoryName(full));
         }
+    }
+
+    private static Func<string, GitObjectRecord?>? CreateLocalObjectResolver(
+        string target,
+        SweetPotatoManifest? manifest)
+    {
+        if (manifest == null) return null;
+        var state = new ManifestStore(target);
+        var blobPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, file) in manifest.Files)
+        {
+            if (!blobPaths.ContainsKey(file.Blob)) blobPaths[file.Blob] = path;
+        }
+
+        return sha =>
+        {
+            if (blobPaths.TryGetValue(sha, out var path))
+            {
+                try
+                {
+                    var full = SafePath(target, path);
+                    if (!File.Exists(full)) return null;
+                    var data = File.ReadAllBytes(full);
+                    if (!string.Equals(
+                            GitObjectStore.ComputeSha(GitObjectType.Blob, data),
+                            sha,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        return null;
+                    }
+                    return new GitObjectRecord
+                    {
+                        Sha = sha,
+                        Type = GitObjectType.Blob,
+                        Length = data.LongLength,
+                        Data = data,
+                    };
+                }
+                catch
+                {
+                    return null;
+                }
+            }
+
+            var treeFile = Path.Combine(state.TreesDirectory, sha + ".tree");
+            if (File.Exists(treeFile))
+            {
+                try
+                {
+                    var data = File.ReadAllBytes(treeFile);
+                    if (!string.Equals(
+                            GitObjectStore.ComputeSha(GitObjectType.Tree, data),
+                            sha,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        return null;
+                    }
+                    return new GitObjectRecord
+                    {
+                        Sha = sha,
+                        Type = GitObjectType.Tree,
+                        Length = data.LongLength,
+                        Data = data,
+                    };
+                }
+                catch
+                {
+                    return null;
+                }
+            }
+
+            var commitFile = Path.Combine(state.CommitsDirectory, sha + ".commit");
+            if (File.Exists(commitFile))
+            {
+                try
+                {
+                    var data = File.ReadAllBytes(commitFile);
+                    if (!string.Equals(
+                            GitObjectStore.ComputeSha(GitObjectType.Commit, data),
+                            sha,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        return null;
+                    }
+                    return new GitObjectRecord
+                    {
+                        Sha = sha,
+                        Type = GitObjectType.Commit,
+                        Length = data.LongLength,
+                        Data = data,
+                    };
+                }
+                catch
+                {
+                    return null;
+                }
+            }
+            return null;
+        };
     }
 
     private static bool ShouldPreserveOptions(string path, bool preserveOptions) =>
