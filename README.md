@@ -129,6 +129,14 @@ Source: "...\dist\SweetPotatoClient-Manager\*"; DestDir: "{app}"; Flags: ignorev
 
 注意：自签名证书在其他玩家电脑上默认仍不受信任；用户已明确接受该限制。
 
+## 文档
+
+- [docs/README.md](docs/README.md)：文档索引与源码地图
+- [docs/technical.md](docs/technical.md)：架构、启动、安装/更新/恢复、签名与安装包
+- [docs/changelog.md](docs/changelog.md)：v0.0.8-00802 → 当前版本
+- [docs/development-rules.md](docs/development-rules.md)：当前开发/构建/发布规则
+- [docs/old-version/README.md](docs/old-version/README.md)：≤ v0.0.7-00731 旧 Java 更新器
+
 ## 当前版本
 
 ```text

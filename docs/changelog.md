@@ -1,0 +1,267 @@
+# 更新日志（v0.0.8-00802 → v0.2.2-02202）
+
+> 当前版本文档。`≤ v0.0.7-00731` 的旧 Java 更新器日志见
+> [old-version/changelog.md](old-version/changelog.md)。
+
+## 一、发布总表
+
+| 版本 | Commit | 主题 | 技术阶段 |
+|---|---|---|---|
+| `v0.0.8-00802` | `48bf0af` | 系统/环境变量/自释放检查与客户端路径修复 | Java + WebUI 前后 |
+| `v0.0.9-00901` | `a52c344` | 本地 WebUI，接入更新/配置/安装 | WebUI |
+| `v0.0.9-00902` | `2ddc894` | 更新窗口更新日志、二次确认、进度条 | WebUI |
+| `v0.0.9-00903` | `d65fb2d` | 无客户端启动安装页，安装后切管理页 | WebUI |
+| `v0.0.9-00904` | `037344a` | 修复 WebUI 内更新器自替换父进程占用 | WebUI |
+| `v0.0.9-00905` | `979929b` | 项目更名 SweetPotatoClient-Manager | WebUI |
+| `v0.0.9-00906` | `5390839` | 更新时备份/恢复 options.txt | WebUI |
+| `v0.0.9-00907` | `46bf4ef` | 玩家变量、玩家卡、欢迎语 | WebUI |
+| `v0.0.9-00908` | `480790e` | Mojang 官方皮肤裁切头像 | WebUI |
+| `v0.1.0-01001` | `6d18d38` | Compose Desktop + Miuix 原生 Manager | Compose |
+| `v0.2.0-02001` | `79eebfb` | 抛弃 Git；仓库 API；version.txt/config.yaml | WinUI 3 |
+| `v0.2.0-02002` | `d0e1878` | 深色可滚动更新弹窗 | WinUI 3 |
+| `v0.2.1-02107` | `959fdb1` | 图标、安装版配置回退、Inno 动态文件、签名 | WinUI 3 |
+| `v0.2.2-02201` | `4439b35` | 首次启动、版本恢复、原生通知 | WinUI 3 |
+| `v0.2.2-02202` | `3387f3d` | Windows App SDK 自包含，修复缺运行时 | WinUI 3 |
+
+> `v0.0.8-00802` 的 tag 指向 `48bf0af`；该版本的功能提交从 `17d35b1` 开始，随后有 `cabc7c3`、`b6c9503`、`bf69177`、`f509461`、`38daf84` 等修复。
+
+## 二、逐版本说明
+
+### v0.0.8-00802：系统检查与自释放修复
+
+这一版仍属于旧 Java 更新器体系，重点是启动前的环境/客户端路径可靠性：
+
+- 启动前检查系统、环境变量、自释放工具状态。
+- 修复更新助手使用环境变量中的 Git，而不是解析后的 Git 路径。
+- 写入环境变量失败时，不再误清理自释放工具。
+- 启动时先等待 Git 就绪，再校验客户端路径，避免刚启动就误判。
+- 命令行更新同样等待 Git 就绪。
+- 关闭 CDS，避免更新器启动警告。
+- 客户端路径定位继续处理“环境变量指向旧客户端”的问题。
+
+### v0.0.9-00901：本地 WebUI
+
+- 新增本地 WebUI。
+- 将更新、配置、安装功能接入 WebUI。
+- 这是从 TUI/控制台交互向图形界面过渡的起点。
+
+### v0.0.9-00902：更新窗口
+
+- 更新窗口展示更新日志。
+- 更新前二次确认。
+- 增加进度条。
+
+### v0.0.9-00903：无客户端安装页
+
+- 启动时没有客户端也能进入安装页。
+- 安装完成后切换到管理页。
+
+### v0.0.9-00904：更新器自替换
+
+- 修复 WebUI 内更新器自替换时的父进程占用。
+- 自更新不再被正在运行的旧进程阻塞。
+
+### v0.0.9-00905：更名
+
+- 项目从 `SweetPotatoClient-Updater` 更名为 `SweetPotatoClient-Manager`。
+- 产物、文档、版本标题同步改名。
+
+### v0.0.9-00906：options.txt 保护
+
+- 客户端更新前备份 `options.txt`。
+- 更新完成后恢复，避免游戏设置被上游仓库覆盖。
+
+### v0.0.9-00907：玩家信息
+
+- 新增玩家变量/玩家卡。
+- 欢迎语使用玩家名。
+- 为后续官方皮肤头像做准备。
+
+### v0.0.9-00908：官方头像
+
+- 改用 Mojang 官方皮肤接口。
+- 裁切头部作为玩家头像。
+- 失败时回退默认头像。
+
+### v0.1.0-01001：Compose + Miuix
+
+- 完全重构为 Compose Desktop + Miuix 原生 Manager。
+- 不再依赖 WebView/WebUI 作为主要界面。
+- 仍保留客户端更新、安装、配置、玩家信息等能力。
+
+### v0.2.0-02001：WinUI 3 + 抛弃 Git
+
+> 这是当前 WinUI 版本的起点。修正后的 tag 指向 `79eebfb`。
+
+- 主实现改为 WinUI 3 / C#。
+- 移除 Java/Compose/Miuix/Gradle。
+- 客户端安装不再执行 `git clone`，改为：
+
+```text
+仓库 API 获取最新 hash
+→ 下载 archive zip
+→ 解压
+→ 写 version.txt
+```
+
+- 客户端更新不再执行 `git pull`，改为：
+
+```text
+compare API 获取落后提交/文件变更
+→ raw 文件下载
+→ 删除/重命名处理
+→ 写 version.txt
+```
+
+- 新增：
+
+```text
+Config/config.yaml
+version.txt
+```
+
+- 旧 Git 客户端兼容：
+  - 读取 `.git/HEAD`
+  - 写 `version.txt`
+  - 删除 `.git`
+  - 删除 `SweetPotatoClient_*` 旧环境变量
+
+- 保留 options.txt 备份/恢复、PCL 配置锁。
+
+> `94fac7e`（WinUI 主重构：移除 Java/Compose/Gradle）是这个版本的底层基础，但在后来的 tag 修正中没有单独的 release tag；它仍在 `main` 历史中。
+
+### v0.2.0-02002：深色可滚动更新弹窗
+
+> 修正后的 tag 指向 `d0e1878`。
+
+- 更新内容改为深色代码块。
+- 提交标题、提交消息、文件变更分开展示。
+- 长路径/长提交消息固定字符换行，避免横向裁切。
+- 深色块最大高度 300，支持垂直滚动。
+- 检查预览和更新确认共用同一套弹窗。
+
+> `01d5e29`（更新二次确认、发布目录修正）是 `v0.2.0-02002` 前后的未打 tag 提交，保留在历史中。
+
+### v0.2.1-02107：安装包与签名
+
+> 原 `v0.2.0-03003`，修正后为 `v0.2.1-02107`，指向 `959fdb1`。
+
+- 应用/安装包图标统一为 `icon.ico`。
+- 安装在 `Program Files` 时，Config 自动回退：
+
+```text
+%LOCALAPPDATA%\SweetPotatoClient-Manager\Config
+```
+
+- 修复：
+  - 保存玩家名失败：`Access to the path ...\Config is denied`
+  - 路径页面打不开
+- Inno `[Files]` 改为目录通配，新增文件自动打包。
+- 新增自签名证书创建/签名流程。
+- 应用 exe 和安装 exe 签名。
+- `build-installer.ps1` 读取 `VERSION` 并同步 Inno 版本。
+- 安装包输出：
+
+```text
+神秘红薯管理器.exe
+```
+
+### v0.2.2-02201：首次启动、恢复、通知
+
+指向 `4439b35`。
+
+- 首次启动检测不到 `config.yaml` 时弹窗询问：
+  - 玩家名
+  - 客户端位置
+- 保存后正常进入主界面；启动页固定为总览。
+- 启动时检测 `.git` 旧客户端，执行兼容迁移。
+- `version.txt` 缺失或不是 40 位哈希时：
+  - 提示无法获取版本
+  - 备份 options.txt
+  - 从上游 archive 覆盖式重新拉取
+  - 恢复 options.txt
+  - 写回 version.txt
+- Windows 原生通知：
+  - 首版本安装开始/完成/失败
+  - 客户端更新开始/完成/失败
+  - 客户端恢复开始/完成/失败
+  - Manager 更新可用
+  - Manager 下载开始/完成/失败
+- 新增 `NotificationService`（Windows App SDK AppNotificationManager）。
+
+### v0.2.2-02202：自包含 Windows App SDK
+
+指向 `3387f3d`。
+
+修复其他用户启动时报：
+
+```text
+SweetPotatoClient-Manager.exe - This application could not be started
+Required components of the Windows App Runtime are missing
+Version 1.8 (MSIX package version >= 8000.994.2142.0)
+```
+
+- `WindowsAppSDKSelfContained` 从 `false` 改为 `true`。
+- 应用目录自带：
+  - `Microsoft.WindowsAppRuntime.dll`
+  - `Microsoft.WindowsAppRuntime.Bootstrap.dll`
+  - `Microsoft.ui.xaml.dll`
+  - `CoreMessagingXP.dll`
+  - 其他 Windows App SDK 运行时文件
+- 用户无需安装 Windows App Runtime 1.8。
+- 体积变化：
+  - 程序目录约 216.64 MB / 515 文件
+  - 安装包约 60.65 MB
+- 安装测试通过，安装后的程序可正常启动。
+- `v0.2.2-02201` 仍为 framework-dependent，旧安装包仍会提示缺少运行时；应改用 `02202`。
+
+## 三、Tag 修正记录
+
+历史 tag 曾出现版本编号错误，之后按产品规则修正：
+
+| 旧 tag | 新 tag | 目标 |
+|---|---|---|
+| `v0.2.0-03001` | `v0.2.0-02001` | `79eebfb` |
+| `v0.2.0-03002` | `v0.2.0-02002` | `d0e1878` |
+| `v0.2.0-03003` | `v0.2.1-02107` | `959fdb1` |
+
+修正时删除了旧 tag，并把原本指向 `94fac7e` / `01d5e29` 的 `v0.2.0-02001/02002` 强制改指到上面的提交。结果是：
+
+- `94fac7e`（WinUI 主重构）不再有 release tag；
+- `01d5e29`（更新确认/发布目录修正）不再有 release tag；
+- 这两个提交仍在 `main` 历史中，仍可通过 commit 查看。
+
+## 四、已修复的历史问题
+
+| 问题 | 版本 | 处理 |
+|---|---|---|
+| Java/更新器依赖系统环境 | ≤ 00731 | 旧版内置/自释放 JDK、MinGit；已归档 |
+| 环境变量指向旧客户端 | 00722 / 00802 | 严格校验，以 exe 目录为准 |
+| JDK 更新时 `unable to unlink` | 00731 | 延迟到更新器进程退出后处理 |
+| WebUI 自替换被父进程占用 | 00904 | 修复自更新子进程/父进程关系 |
+| `options.txt` 被仓库覆盖 | 00906 | 备份/恢复 |
+| 安装到 Program Files 无法写 Config | 02107 | 回退 `%LOCALAPPDATA%` |
+| 更新内容被横向裁切 | 02002 | 深色块 + 固定宽度换行 + 垂直滚动 |
+| 安装包缺文件 | 02107 | Inno 目录通配 |
+| 安装包/应用未签名 | 02107 | 自签名证书 + 签名流程 |
+| 其他用户缺 Windows App Runtime | 02202 | 自包含 Windows App SDK |
+| 首次启动无配置无引导 | 02201 | 首次启动设置弹窗 |
+| 版本丢失无法更新 | 02201 | archive 覆盖恢复 + options 恢复 |
+
+## 五、当前已知限制
+
+1. 客户端仓库 archive 约 2.0 GB，首次安装/恢复耗时较长；HTTP 超时 30 分钟。
+2. Manager 自更新要求 Release 提供 WinUI 目录 zip；只有 exe 资产时按钮不可用。
+3. 自签名证书在其他电脑默认不受信任；SmartScreen 可能警告。
+4. 恢复是覆盖式，不删除客户端中上游已不存在的旧文件。
+5. 旧 Git 迁移只删 `.git`，不处理客户端内其他 Git 辅助目录。
+6. 安装版配置在 `%LOCALAPPDATA%`，卸载不会自动删除。
+7. 旧 tag 已按产品要求重指/删除，历史提交可能没有 tag。
+8. `v0.2.2-02201` 安装包仍依赖运行时，必须使用 `02202` 及以上。
+
+## 六、后续建议
+
+- 为 WinUI 目录 zip 建立正式 Release 资产，确保 Manager 自更新可用。
+- 给恢复流程增加“取消/失败后保留版本标记”的显式状态。
+- 如安装包体积成为问题，可改为 framework-dependent + 捆绑 Windows App Runtime 安装器，而不是重新依赖系统运行时。
+- 为归档 tag/提交补一份 `docs/old-version` 与当前 changelog 的双向链接。
