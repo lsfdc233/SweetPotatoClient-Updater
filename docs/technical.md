@@ -249,6 +249,28 @@ Loading
 
 ## 7. 安装首版本
 
+### 7.1 先澄清：不是 Git 协议流式
+
+当前实现**不是** `git clone`，也不是 Git packfile/delta 流：
+
+- 安装：`GET /archive/{hash}.zip` 下载完整 zip，落盘后解压，再复制到目标目录；
+- 更新：`GET /compare/...` 取得变更文件，再逐个 `GET /raw/...` 下载；
+- 没有 `.git` 对象库、packfile、delta 解析、index/checkout 流程；
+- `HttpCompletionOption.ResponseHeadersRead` 只是让 HTTP 响应**流式写入磁盘**，避免把整个 archive 读进内存，不代表“边下载边解压”；
+- 当前 `InstallArchiveAsync` 必须等 zip 完整下载后才执行 `ZipFile.ExtractToDirectory`。
+
+因此：
+
+```text
+Git clone        = smart HTTP + packfile + checkout
+当前安装         = HTTP archive zip + 本地解压 + 复制
+当前更新         = compare API + 逐文件 raw 下载
+```
+
+“仿照 Git”只体现在**用户语义**（比较版本、只应用变更文件、记录提交哈希），不体现在传输协议。
+
+### 7.2 安装流程
+
 `InstallPage`：
 
 - 选择路径；如果叶子目录名不是 `SweetPotatoClient`，自动追加一层：
