@@ -33,23 +33,20 @@
             </NavigationView.PaneHeader>
 
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="总览" Tag="overview">
+                <NavigationViewItem Content="首页" Tag="home">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="客户端" Tag="client">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7B8;"/></NavigationViewItem.Icon>
+                <NavigationViewItem Content="启动" Tag="launch">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE768;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="更新器" Tag="updater">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE895;"/></NavigationViewItem.Icon>
+                <NavigationViewItem Content="安装" Tag="install">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE896;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="配置" Tag="config">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;"/></NavigationViewItem.Icon>
+                <NavigationViewItem Content="工具" Tag="tools">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE90F;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="路径" Tag="paths">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE8B7;"/></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="运行日志" Tag="logs">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D9;"/></NavigationViewItem.Icon>
+                <NavigationViewItem Content="关于" Tag="about">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE946;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
 

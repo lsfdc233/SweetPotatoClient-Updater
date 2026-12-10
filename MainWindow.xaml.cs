@@ -69,8 +69,8 @@ public sealed partial class MainWindow : Window
         }
         else
         {
-            ForceOverview();
-            DispatcherQueue.TryEnqueue(ForceOverview);
+            ForceHome();
+            DispatcherQueue.TryEnqueue(ForceHome);
         }
 
         if (string.IsNullOrWhiteSpace(_context.State.PlayerName) && !ConfigStore.IsNewConfig)
@@ -140,6 +140,13 @@ public sealed partial class MainWindow : Window
             Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 100, 116, 139)),
         });
         panel.Children.Add(pathRow);
+        var developerMode = new CheckBox
+        {
+            Content = "开发人员模式（写入配置，保留调试与高级入口）",
+            IsChecked = ConfigStore.Current.DeveloperMode,
+            Margin = new Thickness(0, 4, 0, 0),
+        };
+        panel.Children.Add(developerMode);
         panel.Children.Add(errorText);
 
         var dialog = new ContentDialog
@@ -173,6 +180,7 @@ public sealed partial class MainWindow : Window
         {
             c.PlayerName = player;
             c.ClientPath = client;
+            c.DeveloperMode = developerMode.IsChecked == true;
         });
         ConfigStore.MarkConfigured();
         _context.State.PlayerName = player;
@@ -182,13 +190,13 @@ public sealed partial class MainWindow : Window
         _context.AddLog("首次配置已保存：" + ConfigStore.ConfigFile);
     }
 
-    private void ForceOverview()
+    private void ForceHome()
     {
         if (NavView.MenuItems.Count == 0) return;
         var overview = NavView.MenuItems[0] as NavigationViewItem;
         if (overview == null) return;
         NavView.SelectedItem = overview;
-        _currentTag = "overview";
+        _currentTag = "home";
         if (ContentFrame.CurrentSourcePageType != typeof(OverviewPage))
         {
             ContentFrame.Navigate(typeof(OverviewPage));
@@ -252,19 +260,18 @@ public sealed partial class MainWindow : Window
         _currentTag = tag;
         var pageType = tag switch
         {
-            "client" => typeof(ClientPage),
-            "updater" => typeof(UpdaterPage),
-            "config" => typeof(ConfigPage),
-            "paths" => typeof(PathsPage),
-            "logs" => typeof(LogsPage),
+            "launch" => typeof(LaunchPage),
+            "install" => typeof(InstallPage),
+            "tools" => typeof(ToolsPage),
+            "about" => typeof(AboutPage),
             _ => typeof(OverviewPage),
         };
         ContentFrame.Navigate(pageType);
     }
 
-    public void ShowOverview()
+    public void ShowHome()
     {
-        Navigate("overview");
+        Navigate("home");
     }
 
     public void ShowInstall()

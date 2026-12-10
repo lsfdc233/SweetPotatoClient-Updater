@@ -38,35 +38,23 @@ public static class AppEnvironment
         return null;
     }
 
-    /// <summary>有客户端特征即可进入恢复流程；version.txt/.git 可以缺失。</summary>
-    public static bool IsClientCandidate(string path)
-    {
-        if (!Directory.Exists(path)) return false;
-        if (IsClient(path)) return true;
-        return Directory.Exists(Path.Combine(path, "mods"))
-               || Directory.Exists(Path.Combine(path, "config"))
-               || Directory.Exists(Path.Combine(path, "PCL"))
-               || File.Exists(Path.Combine(path, "options.txt"));
-    }
-
+    /// <summary>只识别 SweetPotatoClient，不把其他 Minecraft 实例当成客户端。</summary>
     public static bool IsClient(string path)
     {
         if (!Directory.Exists(path)) return false;
-        if (File.Exists(Path.Combine(path, "version.txt"))) return true;
-
-        var gitDir = Path.Combine(path, ".git");
-        if (!Directory.Exists(gitDir)) return false;
-        try
-        {
-            var config = Path.Combine(gitDir, "config");
-            return File.Exists(config) &&
-                   File.ReadAllText(config).Contains("SweetPotatoClient", StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
+        if (!IsSweetPotatoClient(path)) return false;
+        return File.Exists(Path.Combine(path, "version.txt")) ||
+               Directory.Exists(Path.Combine(path, ".git"));
     }
+
+    public static bool IsSweetPotatoClient(string path)
+    {
+        if (!Directory.Exists(path)) return false;
+        return File.Exists(Path.Combine(path, "SweetPotatoClient.json")) ||
+               File.Exists(Path.Combine(path, "SweetPotatoClient.jar"));
+    }
+
+    public static bool IsClientCandidate(string path) => IsSweetPotatoClient(path);
 
     public static string PlayerName()
     {

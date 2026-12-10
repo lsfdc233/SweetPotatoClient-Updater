@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="SweetPotatoManager.Views.AboutPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    NavigationCacheMode="Required">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="26,20,26,34" Spacing="16" MaxWidth="980" HorizontalAlignment="Left">
+            <Border Padding="26" CornerRadius="20">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#FF0B1220" Offset="0"/>
+                        <GradientStop Color="#FF1D4ED8" Offset="0.65"/>
+                        <GradientStop Color="#FF7C3AED" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="84"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Width="72" Height="72" CornerRadius="18" Background="#33FFFFFF">
+                        <Image Source="ms-appx:///icon.ico" Stretch="UniformToFill"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock Text="SweetPotatoClient Manager" FontSize="27" FontWeight="SemiBold" Foreground="White"/>
+                        <TextBlock x:Name="TaglineText" Text="Windows 原生 · WinUI 3 · Git 流式更新"
+                                   FontSize="12" Foreground="#DDE7FF"/>
+                        <TextBlock x:Name="VersionText" Text="v0.2.5-02500" FontSize="12" Foreground="#BFDBFE"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="检查更新" VerticalAlignment="Center"
+                            Click="CheckUpdateClicked"/>
+                </Grid>
+            </Border>
+
+            <Grid ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Padding="18" CornerRadius="14"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="项目" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Text="Windows 原生 SweetPotatoClient 管理器，负责整合包安装、Git 流式更新、启动游戏和工具维护。"
+                                   TextWrapping="Wrap" FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        <Button Content="主仓库 · GitHub" HorizontalAlignment="Stretch" Click="OpenMainRepoClicked"/>
+                        <Button Content="备用仓库 · Forgejo" HorizontalAlignment="Stretch" Click="OpenBackupRepoClicked"/>
+                        <Button Content="国内加速 · gh-proxy" HorizontalAlignment="Stretch" Click="OpenProxyClicked"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Padding="18" CornerRadius="14"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="贡献者" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Text="LiSFeDCo_ · 项目发起与维护" FontSize="12"/>
+                        <TextBlock Text="PCL-CE / PCL Community · 启动逻辑与交互参考" FontSize="12"
+                                   TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        <TextBlock Text="GitHub 主仓库是贡献与更新的第一来源；Forgejo 为备用。" FontSize="11"
+                                   TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                        <Button Content="查看贡献指南" HorizontalAlignment="Stretch" Click="OpenContributingClicked"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Padding="18" CornerRadius="14"
+                    Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="版本信息" FontSize="18" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="BuildInfoText" Text="-" FontSize="11" TextWrapping="Wrap"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock x:Name="UpdateInfoText" Text="尚未检查 Manager Release。" FontSize="11"
+                               TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="检查 Manager 更新" Click="CheckUpdateClicked"/>
+                        <Button Content="打开许可证" Click="OpenLicenseClicked"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

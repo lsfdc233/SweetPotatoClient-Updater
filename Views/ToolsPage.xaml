@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="SweetPotatoManager.Views.ToolsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    NavigationCacheMode="Required">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="26,20,26,32" Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock Text="工具" FontSize="32" FontWeight="SemiBold"/>
+                <TextBlock Text="开发与维护工具区，更多功能会在后续版本加入"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+
+            <Grid ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Padding="18" CornerRadius="14"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="开发人员模式" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Text="写入 Config/config.yaml，保留调试入口和详细日志。"
+                                   FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                        <CheckBox x:Name="DeveloperBox" Content="启用开发人员模式" Click="DeveloperChanged"/>
+                        <TextBlock x:Name="DeveloperHint" Text="-" FontSize="11"
+                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Padding="18" CornerRadius="14"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="PCL 配置" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="PclText" Text="读取中..." FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="解锁" Click="UnlockClicked"/>
+                            <Button Content="回锁" Click="LockClicked"/>
+                        </StackPanel>
+                        <Button Content="打开客户端目录" HorizontalAlignment="Stretch" Click="OpenFolderClicked"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Padding="18" CornerRadius="14"
+                    Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="运行日志（占位）" FontSize="18" FontWeight="SemiBold"/>
+                    <TextBlock Text="日志文件：%LOCALAPPDATA%\SweetPotatoClient-Manager\manager.log"
+                               FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                    <TextBox x:Name="LogBox" IsReadOnly="True" AcceptsReturn="True"
+                             TextWrapping="Wrap" FontFamily="Cascadia Mono" FontSize="11"
+                             MinHeight="220" MaxHeight="360"/>
+                    <Button Content="刷新日志" HorizontalAlignment="Left" Click="RefreshClicked"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -12,6 +12,9 @@ public sealed class AppConfig
     public string ClientPath { get; set; } = "";
     public string Repository { get; set; } = AppInfo.ClientRepositoryApi;
     public string Branch { get; set; } = "main";
+    public bool DeveloperMode { get; set; }
+    public string LaunchVersion { get; set; } = "";
+    public int MemoryMb { get; set; } = 4096;
 }
 
 public static class ConfigStore
@@ -178,6 +181,8 @@ public static class ConfigStore
         if (string.IsNullOrWhiteSpace(config.Branch)) config.Branch = "main";
         config.PlayerName = config.PlayerName?.Trim() ?? "";
         config.ClientPath = config.ClientPath?.Trim() ?? "";
+        config.LaunchVersion = config.LaunchVersion?.Trim() ?? "";
+        if (config.MemoryMb < 512) config.MemoryMb = 4096;
     }
 }
 
@@ -240,6 +245,7 @@ public static class LegacyMigrator
         try
         {
             if (!Directory.Exists(clientPath)) return null;
+            if (!AppEnvironment.IsSweetPotatoClient(clientPath)) return null;
             var versionFile = Path.Combine(clientPath, "version.txt");
             var gitDir = Path.Combine(clientPath, ".git");
             if (!Directory.Exists(gitDir))

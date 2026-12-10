@@ -24,6 +24,7 @@ public sealed class ManagerSnapshot
     public string Body { get; init; } = "";
     public string AssetName { get; init; } = "";
     public string AssetUrl { get; init; } = "";
+    public List<string> AssetUrls { get; init; } = new();
     public string Sha256 { get; init; } = "";
     public bool UpdateAvailable { get; init; }
     public string Error { get; init; } = "";
@@ -235,12 +236,17 @@ public sealed class ManagerState : INotifyPropertyChanged
 
 public static class AppInfo
 {
-    public const string Version = "v0.2.4-02301";
+    public const string Version = "v0.2.5-02500";
     public const string ClientRepositoryApi =
         "https://git.lsfstudio.top:21619/api/v1/repos/LiSFeDCo/SweetPotatoClient";
     public const string ClientRepositoryGit =
         "https://git.lsfstudio.top:21619/LiSFeDCo/SweetPotatoClient.git";
     public const string ManagerRepo = "https://git.lsfstudio.top:21619/LiSFeDCo/SweetPotatoClient-Updater.git";
-    public const string LatestReleaseApi =
+    public const string ManagerMainRepo = "https://github.com/lsfdc233/SweetPotatoClient-Manager";
+    public const string ManagerBackupRepo = ManagerRepo;
+    public const string ManagerMainReleaseApi =
+        "https://api.github.com/repos/lsfdc233/SweetPotatoClient-Manager/releases/latest";
+    public const string ManagerBackupReleaseApi =
         "https://git.lsfstudio.top:21619/api/v1/repos/LiSFeDCo/SweetPotatoClient-Updater/releases/latest";
+    public const string GhProxyPrefix = "https://gh-proxy.com/";
 }

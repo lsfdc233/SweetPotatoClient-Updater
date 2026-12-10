@@ -3,7 +3,7 @@
 ; Non-commercial use only.
 
 #define MyAppName "神秘红薯管理器"
-#define MyAppVersion "0.2.4-02301"
+#define MyAppVersion "0.2.5-02500"
 #define MyAppPublisher "LiSFeDCo_"
 #define MyAppURL "https://www.lsfstudio.top"
 #define MyAppExeName "SweetPotatoClient-Manager.exe"
@@ -31,13 +31,13 @@ ArchitecturesInstallIn64BitMode=x64compatible
 ; Uncomment the following line to use a 64-bit installer.
 ;SetupArchitecture=x64
 DisableProgramGroupPage=yes
-LicenseFile=D:\minecraft\.minecraft\versions\SweetPotatoClient\SweetPotatoClient-Manager\LICENSE
+LicenseFile=LICENSE
 ; Uncomment the following line to run in non administrative install mode (install for current user only).
 ;PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-OutputDir=D:\minecraft\.minecraft\versions\SweetPotatoClient\SweetPotatoClient-Manager
-OutputBaseFilename=神秘红薯管理器
-SetupIconFile=D:\minecraft\.minecraft\versions\SweetPotatoClient\SweetPotatoClient-Manager\icon.ico
+OutputDir=.
+OutputBaseFilename=神秘红薯管理器 v{#MyAppVersion}
+SetupIconFile=icon.ico
 SolidCompression=yes
 WizardStyle=modern polar
 
@@ -50,8 +50,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 ; 目录整体递归收录，后续新增页面/DLL/子目录不需要再改脚本
-Source: "D:\minecraft\.minecraft\versions\SweetPotatoClient\SweetPotatoClient-Manager\dist\SweetPotatoClient-Manager\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "D:\minecraft\.minecraft\versions\SweetPotatoClient\SweetPotatoClient-Manager\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "dist\SweetPotatoClient-Manager\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon

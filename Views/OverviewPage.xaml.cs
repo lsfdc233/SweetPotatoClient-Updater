@@ -84,17 +84,20 @@ public sealed partial class OverviewPage : Page
         try
         {
             var preview = await _context.CheckClientAsync();
-            if (preview.Behind > 0)
-            {
-                await UiHelpers.ShowUpdatePreviewAsync(
-                    XamlRoot,
-                    "客户端更新检查",
-                    $"发现 {preview.Behind} 个新提交",
-                    preview.FormatForDisplay());
-            }
-            else
+            if (preview.Behind <= 0)
             {
                 await UiHelpers.ShowAsync(XamlRoot, "客户端更新检查", "当前已与最新提交同步，没有新提交。");
+                return;
+            }
+
+            if (await UiHelpers.ConfirmUpdateAsync(
+                    XamlRoot,
+                    "客户端更新检查",
+                    $"发现 {preview.Behind} 个新提交，是否现在更新？",
+                    preview.FormatForDisplay(),
+                    "开始更新"))
+            {
+                await _context.UpdateClientAsync(preview);
             }
         }
         catch (Exception ex)
@@ -113,9 +116,9 @@ public sealed partial class OverviewPage : Page
                 : manager.Error);
     }
 
-    private void OpenClientPageClicked(object sender, RoutedEventArgs e)
+    private void OpenLaunchPageClicked(object sender, RoutedEventArgs e)
     {
-        AppServices.Navigate("client");
+        AppServices.Navigate("launch");
     }
 
     private async void PlayerCardTapped(object sender, TappedRoutedEventArgs e)

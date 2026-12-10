@@ -16,3 +16,7 @@ signing/password.txt
 # Git protocol reference source (local only)
 /git/
 
+
+# PCL-CE reference source (local only)
+/PCL-CE/
+
