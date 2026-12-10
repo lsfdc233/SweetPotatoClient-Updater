@@ -1,4 +1,4 @@
-# 更新日志（v0.0.8-00802 → v0.2.4-02301）
+# 更新日志（v0.0.8-00802 → v0.2.5-02500）
 
 > 当前版本文档。`≤ v0.0.7-00731` 的旧 Java 更新器日志见
 > [old-version/changelog.md](old-version/changelog.md)。
@@ -24,6 +24,7 @@
 | `v0.2.2-02202` | `3387f3d` | Windows App SDK 自包含，修复缺运行时 | WinUI 3 |
 | `v0.2.3-02202` | `42ab257` | 内置 Git smart HTTP v2 流式 fetch | WinUI 3 |
 | `v0.2.4-02301` | `90a11ff` | thin-pack、pack 校验、tree-only 基线、Release zip | WinUI 3 |
+| `v0.2.5-02500` | `b3773a0` | 五页 UI、启动页、开发人员模式、双仓库/加速 | WinUI 3 |
 
 > `v0.0.8-00802` 的 tag 指向 `48bf0af`；该版本的功能提交从 `17d35b1` 开始，随后有 `cabc7c3`、`b6c9503`、`bf69177`、`f509461`、`38daf84` 等修复。
 
@@ -256,6 +257,39 @@ Version 1.8 (MSIX package version >= 8000.994.2142.0)
     `dist/SweetPotatoClient-Manager-v0.2.4-02301.zip`。
 - 文档同步更新 Git 协议、thin、校验、基线、Release zip 说明。
 
+### v0.2.5-02500：五页 UI 与双仓库
+
+- 项目迁移到 `D:\lsfdc\Projects\SweetPotatoClient-Manager`（ISS 改为相对路径）。
+- 侧栏简化为：
+  - 首页
+  - 启动
+  - 安装（安装/更新整合包）
+  - 工具（占位）
+  - 关于（参照 PCL-CE 风格）
+- 启动页：
+  - WinUI 重新设计
+  - 只识别配置目录内的 `SweetPotatoClient.json` / `.jar`
+  - 不扫描 `versions/` 下其他实例
+  - 解析 version JSON、libraries、assets、Java、JVM/game arguments
+  - 测试中能进入 Minecraft/NeoForge 启动流程；按要求不再自动/额外启动客户端
+- 首次启动设置增加“开发人员模式”复选框，写入 `config.yaml`。
+- 客户端识别规则收紧：
+  - `SweetPotatoClient.json` / `.jar` 标识文件
+  - `mods/`、`options.txt`、`PCL/` 不再作为识别依据
+- 安装页增加当前客户端检查和更新入口。
+- 更新源：
+  - GitHub 主仓库：`https://github.com/lsfdc233/SweetPotatoClient-Manager`
+  - gh-proxy：`https://gh-proxy.com/`
+  - Forgejo 备用
+  - 检查/下载按主仓库 → 加速 → 备用顺序回退
+- GitHub 主仓库已切到 SHA-1（原空 SHA-256 仓库因 GitHub 哈希不兼容改为归档仓库），main/tag 已推送。
+- GitHub Release `v0.2.5-02500` 已上传安装包、自更新 zip 和 sha256；Forgejo Release 也上传。
+- Inno 输出按版本动态生成：
+  - `神秘红薯管理器 v0.2.5-02500.exe`
+- 生产产物：
+  - 安装包：60.82 MB，SHA-256 `10793f775ef021e19fc538a346dc6d5bc57ccdd1e398a89a46229ec3307a7087`
+  - 自更新 zip：约 91.95 MB，SHA-256 `9797a9a437cc867bb7e38b80bdec227b3b8ea7038a5573577f5303638058a670`
+
 ## 三、Tag 修正记录
 
 历史 tag 曾出现版本编号错误，之后按产品规则修正：
@@ -283,6 +317,9 @@ Version 1.8 (MSIX package version >= 8000.994.2142.0)
 | `v0.2.2-02202` | `3387f3d` | 自包含 Windows App SDK |
 | `v0.2.3-02202` | `42ab257` | 内置 Git smart HTTP v2 流式 fetch |
 | `v0.2.4-02301` | `90a11ff` | thin、校验、tree-only 基线、Release zip |
+| `v0.2.5-02500` | `b3773a0` | 五页 UI、启动页、开发人员模式、双仓库/加速 |
+
+
 
 ## 四、已修复的历史问题
 
@@ -304,17 +341,17 @@ Version 1.8 (MSIX package version >= 8000.994.2142.0)
 ## 五、当前已知限制
 
 1. 客户端仓库约 2.3 GB，首次安装/完整恢复需要完整 pack，耗时取决于网络；HTTP 超时 30 分钟。
-2. Manager 自更新 zip 已由 `build-installer.ps1` 生成（`dist/SweetPotatoClient-Manager-v0.2.4-02301.zip`），但尚未上传 Release；只有 exe 资产时按钮不可用。
+2. Manager 自更新使用 GitHub 主 Release 的目录 zip；`v0.2.5-02500` 已上传 GitHub/Forgejo。
 3. self-signed 证书在其他电脑默认不受信任；SmartScreen 可能警告。
 4. thin-pack 基对象缺失时回退完整快照；旧客户端缺少 tracked 文件（如 `git/`）会触发该路径。
 5. submodule/gitlink、Windows symlink 语义尚未实现。
 6. 恢复是覆盖式，不删除 manifest 之外的本地额外文件。
 7. 安装版配置在 `%LOCALAPPDATA%`，卸载不会自动删除。
 8. 旧 tag 已按产品要求重指/删除，历史提交可能没有 tag。
-9. `v0.2.2-02201` 安装包仍依赖运行时，必须使用 `02202` 及以上；`v0.2.4-02301` 为当前 Git 流式版本。
+9. `v0.2.2-02201` 安装包仍依赖运行时，必须使用 `02202` 及以上；`v0.2.5-02500` 为当前版本。
 
 ## 六、后续建议
 
-- 上传 `dist/SweetPotatoClient-Manager-v0.2.4-02301.zip` 到 Release，启用 Manager 自动更新。
+- Manager 自更新资产已上传；后续版本继续由 `build-installer.ps1` 生成并上传。
 - 对真实客户端执行一次完整 Git 更新，恢复缺失的 `git/` tracked 文件并建立 `.sweetpotato`。
 - 如安装包体积成为问题，可改为 framework-dependent + 捆绑 Windows App Runtime 安装器，而不是重新依赖系统运行时。

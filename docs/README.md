@@ -2,8 +2,8 @@
 
 本目录是 **SweetPotatoClient-Manager**（WinUI 3 / C# 原生管理器）的当前技术文档、更新日志和开发规则。
 
-> 当前版本：`v0.2.4-02301`  
-> 代码基线：`main` @ `90a11ff`（v0.2.4-02301；文档提交后 HEAD 会前进）  
+> 当前版本：`v0.2.5-02500`  
+> 代码基线：`main` @ `b3773a0`（v0.2.5-02500；文档提交后 HEAD 会前进）  
 > 最后整理：2026-12-09
 
 ## 1. 文档索引
@@ -11,7 +11,7 @@
 | 文档 | 内容 | 适合谁 |
 |---|---|---|
 | [technical.md](technical.md) | 架构、启动流程、配置、安装/更新/恢复、仓库 API、构建与安装包 | 接手开发、排查问题 |
-| [changelog.md](changelog.md) | `v0.0.8-00802` → `v0.2.4-02301` 的逐版本变更 | 发布、回滚、追问题 |
+| [changelog.md](changelog.md) | `v0.0.8-00802` → `v0.2.5-02500` 的逐版本变更 | 发布、回滚、追问题 |
 | [development-rules.md](development-rules.md) | 版本号、Tag、提交、源码约定、构建/签名、测试与文档规则 | 所有开发者 |
 | [handoff.md](handoff.md) | 当前部署、产物哈希、已验证事实、未完成事项 | 接手/新会话 |
 | [old-version/README.md](old-version/README.md) | `≤ v0.0.7-00731` 旧 Java 更新器文档索引 | 查历史实现 |
@@ -42,6 +42,18 @@ SweetPotatoClient 的 Windows 原生管理器，负责：
 客户端版本同时记录在 version.txt（40 位提交哈希）
 ```
 
+### v0.2.5-02500 新增
+
+- 迁移到 `D:\lsfdc\Projects\SweetPotatoClient-Manager`
+- 侧栏简化为：首页 / 启动 / 安装 / 工具 / 关于
+- 启动页 WinUI 重新设计，只识别并启动配置目录中的 SweetPotatoClient，不扫描其他实例
+- 客户端识别改为目录内 `SweetPotatoClient.json` / `.jar` 标识文件
+- 首次启动增加“开发人员模式”复选框，写入 `Config/config.yaml`
+- 安装页同时负责安装整合包、检查/更新当前客户端
+- 新增 GitHub 主仓库、gh-proxy 加速、Forgejo 备用下载回退
+- GitHub Release v0.2.5-02500 已发布
+- Inno 输出动态版本文件名：`神秘红薯管理器 v0.2.5-02500.exe`
+
 ### v0.2.4-02301 新增
 
 - v0.2.3 已切换为内置 Git 协议流式 pack
@@ -62,13 +74,13 @@ SweetPotatoClient 的 Windows 原生管理器，负责：
 
 | 项目 | 值 |
 |---|---|
-| 当前版本 | `v0.2.4-02301` |
+| 当前版本 | `v0.2.5-02500` |
 | 程序目标 | `net10.0-windows10.0.19041.0`，WinUI 3 |
 | 最低系统 | Windows 10 1809+，x64 |
 | .NET | 自包含 |
 | Windows App SDK | 1.8，自包含 |
-| 应用目录 | 约 216.95 MB / 520 文件 |
-| 安装包 | `神秘红薯管理器.exe`，约 60.78 MB |
+| 应用目录 | 约 217.04 MB / 523 文件 |
+| 安装包 | `神秘红薯管理器 v0.2.5-02500.exe`，约 60.82 MB |
 | 安装目录 | `C:\Program Files\神秘红薯管理器`（默认） |
 | 签名 | 自签名证书 `CN=LiSFeDCo_`，应用 exe 与安装包均签名 |
 
@@ -80,7 +92,7 @@ SweetPotatoClient 的 Windows 原生管理器，负责：
 Required components of the Windows App Runtime are missing
 ```
 
-`v0.2.2-02202` 将 `WindowsAppSDKSelfContained` 设为 `true`，Windows App SDK 运行时随程序目录分发，因此安装包从约 33.8 MB 增大到约 60.78 MB；`v0.2.4-02301` 保持自包含。
+`v0.2.2-02202` 将 `WindowsAppSDKSelfContained` 设为 `true`，Windows App SDK 运行时随程序目录分发，因此安装包从约 33.8 MB 增大到约 60.82 MB；`v0.2.5-02500` 保持自包含。
 
 ## 4. 快速入口
 
@@ -143,23 +155,23 @@ Config\config.yaml
 |---|---|
 | `App.xaml.cs` | WinUI Application，初始化原生通知 |
 | `MainWindow.xaml(.cs)` | 主窗口、导航、首次启动、版本恢复入口 |
-| `Views/OverviewPage` | 总览、客户端状态、Manager 检查 |
-| `Views/ClientPage` | 客户端检查/更新 |
-| `Views/InstallPage` | 首版本安装、选择已有客户端 |
-| `Views/UpdaterPage` | Manager 自更新 |
-| `Views/ConfigPage` | PCL 配置锁 |
-| `Views/PathsPage` | 路径、配置、哈希展示 |
-| `Views/LogsPage` | 运行日志 |
+| `Views/OverviewPage` | 首页：玩家、客户端、版本、更新状态 |
+| `Views/LaunchPage` | 启动：只启动配置目录中的 SweetPotatoClient |
+| `Views/InstallPage` | 安装整合包、检查/更新当前客户端 |
+| `Views/ToolsPage` | 工具占位：开发人员模式、PCL、日志 |
+| `Views/AboutPage` | 关于：版本、仓库、贡献者、更新检查 |
+| 旧 `ClientPage` / `UpdaterPage` / `ConfigPage` / `PathsPage` / `LogsPage` | 已从导航移除，保留源码兼容，不再作为主界面 |
 | `Services/ManagerContext.cs` | UI 与业务服务之间的协调层 |
 | `Services/AppConfig.cs` | `config.yaml`、旧环境变量、旧 Git 迁移 |
 | `Services/AppEnvironment.cs` | 路径、客户端判定、`version.txt`、日志 |
 | `Services/ClientService.cs` | 安装、增量更新、恢复、options/PCL |
+| `Services/MinecraftLauncher.cs` | 版本 JSON、libraries/assets、Java 参数与启动 |
+| `Services/ReleaseService.cs` | GitHub 主仓库、gh-proxy、Forgejo 备用检查/下载 |
 | `Services/RepositoryService.cs` | Forgejo/Gitea 仓库 API（预览/兼容） |
 | `Services/Git/GitSmartHttpClient.cs` | Git smart HTTP v2 发现、ls-refs、fetch |
 | `Services/Git/GitPackReader.cs` | pack、zlib、ofs/ref delta 解析 |
 | `Services/Git/SweetPotatoManifest.cs` | `.sweetpotato/manifest.json` 与树缓存 |
 | `Services/Git/GitStreamingService.cs` | Git 安装/更新/恢复、工作区写入 |
-| `Services/ReleaseService.cs` | Manager Release 检查与自更新助手 |
 | `Services/NotificationService.cs` | Windows 原生通知 |
 | `Services/PlayerService.cs` | 玩家名、Mojang 头像 |
 | `Services/PclService.cs` | PCL 配置只读锁、options 备份 |

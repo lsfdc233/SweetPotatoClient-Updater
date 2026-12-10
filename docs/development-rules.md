@@ -1,6 +1,6 @@
 # 开发规则
 
-> 适用：SweetPotatoClient-Manager `v0.2.4-02301` 及以后  
+> 适用：SweetPotatoClient-Manager `v0.2.5-02500` 及以后  
 > 旧版更新器（≤ `v0.0.7-00731`）的规则见 [old-version/development-rules.md](old-version/development-rules.md)，两者不要混用。
 
 ## 1. 项目边界
@@ -49,7 +49,7 @@
 dist/
 bin/
 obj/
-神秘红薯管理器.exe
+神秘红薯管理器 v{版本}.exe
 signing/*.pfx
 signing/*.cer
 signing/password.txt
@@ -68,7 +68,7 @@ vMAJOR.MINOR.PATCH-NNNNN
 示例：
 
 ```text
-v0.2.4-02301
+v0.2.5-02500
 ```
 
 - `02202` 为 5 位构建号。
@@ -80,7 +80,7 @@ v0.2.4-02301
 `VERSION` 是版本唯一来源：
 
 ```text
-v0.2.4-02301
+v0.2.5-02500
 ```
 
 发布前必须同步以下位置：
@@ -117,6 +117,7 @@ v0.2.4-02301
 | `v0.2.2-02202` | `3387f3d` | 自包含 WinAppSDK |
 | `v0.2.3-02202` | `42ab257` | 内置 Git v2 流式 fetch |
 | `v0.2.4-02301` | `90a11ff` | thin、校验、tree-only 基线 |
+| `v0.2.5-02500` | `b3773a0` | 五页 UI、启动页、双仓库/加速 |
 
 `94fac7e`（WinUI 主重构）和 `01d5e29`（更新确认/发布目录修正）在 tag 修正后没有 release tag，但仍是 `main` 历史的一部分。
 
@@ -199,6 +200,45 @@ if (!full.StartsWith(root + Path.DirectorySeparatorChar, ...))
   - 删除文件、options.txt 保留、manifest 更新
   - 失败时回退完整快照
 
+### 4.7 UI 与启动器
+
+- 侧栏固定五页：首页 / 启动 / 安装 / 工具 / 关于。
+- 启动页只允许启动配置目录中的 SweetPotatoClient：
+  - 目录必须含 `SweetPotatoClient.json` 或 `SweetPotatoClient.jar`。
+  - 不得扫描 `versions/` 下其他实例。
+  - 不得把 `mods/`、`options.txt`、`PCL/` 当作客户端识别依据。
+- 启动必须由用户显式点击“启动游戏”；不得自动启动。
+- 启动页是 WinUI 重新设计，不复制 PCL-CE 的 Avalonia UI。
+- 首次启动设置必须提供“开发人员模式”复选框，并写入 `config.yaml`。
+- 安装页负责安装整合包、检查/更新当前客户端。
+- 关于页为 PCL-CE 风格，但使用 WinUI 控件与侧栏布局。
+
+### 4.8 仓库与更新源
+
+- GitHub 主仓库：
+
+```text
+https://github.com/lsfdc233/SweetPotatoClient-Manager
+```
+
+- Forgejo 备用：
+
+```text
+https://git.lsfstudio.top:21619/LiSFeDCo/SweetPotatoClient-Updater
+```
+
+- 国内加速：
+
+```text
+https://gh-proxy.com/
+```
+
+- 检查/下载顺序：GitHub 主仓库 → gh-proxy → Forgejo 备用。
+- 贡献者从 GitHub 主仓库拉取；Forgejo 是镜像/备用。
+- GitHub 仓库必须使用 **SHA-1** 对象格式；SHA-1 与 SHA-256 仓库不能互推。
+- 发布时需同时推送 `main` 和 tag 到 `origin`（Forgejo）与 `gh`（GitHub）。
+- Manager 自更新 Release 必须上传目录 zip；安装包文件名应包含版本。
+
 ## 5. 构建与安装包
 
 ### 5.1 环境
@@ -263,10 +303,12 @@ dist\SweetPotatoClient-Manager\
 1. `dotnet build -c Release -r win-x64` 无错误。
 2. `publish.ps1` 输出目录包含 `SweetPotatoClient-Manager.exe`、`icon.ico`、`Microsoft.WindowsAppRuntime.dll`、`ICSharpCode.SharpZipLib.dll`，且不包含 `Config`。
 3. 删除/重命名 `Config` 后启动：出现首次启动设置，可保存玩家名/客户端路径。
-4. 有客户端时启动默认进入 **总览**。
+4. 有客户端时启动默认进入 **首页**。
 5. 旧 `.git` 客户端：迁移后 `version.txt` 正确、`.git` 消失。
 6. 无 `version.txt` 客户端：出现版本恢复提示。
 7. 完整空目录 Git fetch 安装：无 `.git`、有 `.sweetpotato/manifest.json`、文件数正确。
+7.1 启动页只识别 SweetPotatoClient.json/.jar，不显示其他 versions 实例。
+7.2 启动页只有点击“启动游戏”才启动，测试时禁止自动启动真实客户端。
 8. 旧快照 → 最新快照增量 fetch：pack 对象数远小于完整包，新增/删除文件正确。
 9. 增量更新后：
    - `version.txt` = 最新 commit
@@ -274,8 +316,9 @@ dist\SweetPotatoClient-Manager\
    - `options.txt` 内容保留
    - PCL 配置回锁
 10. 通知注册日志出现，关键动作能弹出原生通知。
-11. 安装版（Program Files）配置写入 `%LOCALAPPDATA%`，路径页可打开。
-12. Inno 安装/卸载正常；安装后 exe 签名有效。
+11. 安装版（Program Files）配置写入 `%LOCALAPPDATA%`，首页/工具页可正常打开。
+12. Inno 安装/卸载正常；输出文件名为 `神秘红薯管理器 v{版本}.exe`；安装后 exe 签名有效。
+12.1 GitHub/Forgejo main 与 tag 均已推送；Release 已上传安装包和自更新 zip。
 13. 检查 `git status` 无构建产物/证书泄露。
 ## 7. 文档规则
 

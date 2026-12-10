@@ -1,23 +1,22 @@
 # 技术文档
 
-> 适用：SweetPotatoClient-Manager `v0.2.4-02301`  
-> 代码基线：`main` @ `90a11ff`（v0.2.4-02301）；文档提交后 HEAD 会前进  
+> 适用：SweetPotatoClient-Manager `v0.2.5-02500`  
+> 代码基线：`main` @ `b3773a0`（v0.2.5-02500）；文档提交后 HEAD 会前进  
 > 旧版（≤ `v0.0.7-00731`）请看 [old-version/technical.md](old-version/technical.md)，不要混用。
 
 ## 1. 总体架构
 
-当前项目是 **非打包（unpackaged）WinUI 3 桌面应用**，.NET 10 + Windows App SDK 1.8。
+项目位置：`D:\lsfdc\Projects\SweetPotatoClient-Manager`。当前项目是 **非打包（unpackaged）WinUI 3 桌面应用**，.NET 10 + Windows App SDK 1.8。
 
 ```text
 App
 └─ MainWindow (NavigationView)
-   ├─ OverviewPage
-   ├─ ClientPage
-   ├─ InstallPage
-   ├─ UpdaterPage
-   ├─ ConfigPage
-   ├─ PathsPage
-   └─ LogsPage
+   ├─ OverviewPage   首页
+   ├─ LaunchPage     启动
+   ├─ InstallPage    安装/更新
+   ├─ ToolsPage      工具
+   └─ AboutPage      关于
+   （旧 Client/Updater/Config/Paths/Logs 页面保留源码但不入导航）
 
 MainWindow
 └─ ManagerContext
@@ -30,7 +29,7 @@ MainWindow
    │  ├─ RepositoryService      Forgejo API（预览/兼容）
    │  ├─ PclService
    │  └─ OptionsBackupService
-   ├─ ReleaseService ────────── Manager Release API
+   ├─ ReleaseService ────────── GitHub / gh-proxy / Forgejo\n   ├─ MinecraftLauncher ─────── version JSON / Java 启动
    ├─ PlayerService ─────────── Mojang API
    ├─ NotificationService ───── Windows App SDK
    ├─ ConfigStore ───────────── config.yaml
@@ -67,7 +66,7 @@ version.txt
 | 主要包 | WindowsAppSDK 1.8、YamlDotNet 18.1.1、SharpZipLib 1.4.2、System.Drawing.Common 10.0.15 |
 | Git 协议 | smart HTTP protocol v2，只实现 fetch |
 | 发布目录 | `dist\SweetPotatoClient-Manager` |
-| 安装包 | `神秘红薯管理器.exe` |
+| 安装包 | `神秘红薯管理器 v0.2.5-02500.exe`（动态版本） |
 
 Windows App SDK 自包含后，用户电脑无需预装 Windows App Runtime 1.8。
 
@@ -106,7 +105,7 @@ AppNotificationManager.Default.Register();
 3. `ConfigStore.IsNewConfig` 为 true → 首次启动设置。
 4. 客户端存在但 `version.txt` 不是 40 位 SHA → 恢复确认。
 5. 没有客户端 → `InstallPage`。
-6. 有客户端 → **总览**。
+6. 有客户端 → **首页**。
 7. 已有配置、玩家名为空 → 提示设置玩家名。
 
 ### 3.3 客户端定位
@@ -120,18 +119,47 @@ Environment.CurrentDirectory
 AppContext.BaseDirectory（exe 所在目录）
 ```
 
-候选目录满足 `IsClientCandidate` 之一：
+只接受带有客户端标识文件的目录：
 
 ```text
-version.txt
-.git（且 .git/config 含 SweetPotatoClient）
-mods/
-config/
-PCL/
-options.txt
+SweetPotatoClient.json
+或 SweetPotatoClient.jar
 ```
 
-`IsClient` 更严格，只接受 `version.txt` 或 SweetPotatoClient 的 `.git`。
+`IsClient` 再要求存在 `version.txt` 或 SweetPotatoClient 的 `.git`。
+`mods/`、`config/`、`options.txt` 等不再作为客户端识别特征；`versions/` 下的其他实例不会被识别。
+
+### 3.6 页面与启动
+
+导航只保留：
+
+```text
+首页 OverviewPage
+启动 LaunchPage
+安装 InstallPage
+工具 ToolsPage
+关于 AboutPage
+```
+
+启动页不会枚举 `versions/` 下的其他实例，只调用：
+
+```csharp
+MinecraftLauncher.GetClientVersion(ConfigStore.Current.ClientPath)
+```
+
+如果目录缺少 `SweetPotatoClient.json` / `SweetPotatoClient.jar`，直接显示无法启动，不尝试其他实例。
+
+启动参数来自当前目录的 `SweetPotatoClient.json`：
+
+- Maven libraries → `<minecraftRoot>/libraries`
+- assets → `<minecraftRoot>/assets`
+- gameDir → 当前 SweetPotatoClient 目录
+- Java → 客户端内 `jdk-*\bin\java.exe`
+- 离线玩家名/UUID
+- 解析 JVM/game arguments、规则、natives、classpath/module path
+- 进程以 `java.exe` 无窗口启动，输出写入启动日志
+
+启动页是 WinUI 重新设计，不引入 PCL-CE 的 Avalonia 页面。
 
 ## 4. 配置
 
@@ -142,6 +170,9 @@ playerName: LiSFeDCo_
 clientPath: D:\minecraft\.minecraft\versions\SweetPotatoClient
 repository: https://git.lsfstudio.top:21619/api/v1/repos/LiSFeDCo/SweetPotatoClient
 branch: main
+developerMode: false
+launchVersion: SweetPotatoClient
+memoryMb: 4096
 ```
 
 旧 `SweetPotatoClient_*` 环境变量只用于迁移读取，迁移后删除，不再写入。
@@ -498,10 +529,26 @@ version.txt 缺失/为空/不是 40 位 SHA
 
 ## 10. Manager 自更新
 
-`ReleaseService.FetchLatestAsync`：
+`ReleaseService.FetchLatestAsync` 按顺序检查：
 
 ```text
-GET https://git.lsfstudio.top:21619/api/v1/repos/LiSFeDCo/SweetPotatoClient-Updater/releases/latest
+1. GitHub 主仓库 Release API
+2. gh-proxy 代理后的主仓库 Release API
+3. Forgejo 备用仓库 Release API
+```
+
+主仓库：
+
+```text
+https://github.com/lsfdc233/SweetPotatoClient-Manager
+```
+
+资产下载顺序：
+
+```text
+主仓库资产
+→ gh-proxy + 主仓库资产
+→ 备用仓库同名 Release 资产
 ```
 
 选择：
@@ -520,15 +567,13 @@ robocopy "<staging>" "<currentDir>" /MIR /XD "<currentDir>\Config"
 Start-Process "<currentExe>" -WorkingDirectory "<currentDir>"
 ```
 
-当前 Release 没有 WinUI 目录 zip 时，Updater 页不能自动更新。
-
 `build-installer.ps1` 会在签名应用后自动生成：
 
 ```text
-dist\SweetPotatoClient-Manager-v0.2.4-02301.zip
+dist\SweetPotatoClient-Manager-v0.2.5-02500.zip
 ```
 
-这是自更新资产；还需上传到 Forgejo Release。上传后 ReleaseService 的 `.zip` + `manager` 选择规则即可使用。
+该 zip 与安装包已发布到 GitHub Release `v0.2.5-02500`；Forgejo 备用 Release 也包含同一 zip。ReleaseService 的目录 zip 和 sha256 规则可直接使用。
 
 ## 11. Windows 原生通知
 
@@ -626,14 +671,22 @@ robocopy bin\...\win-x64 dist\SweetPotatoClient-Manager /MIR /XD <source>\Config
 
 ```iss
 DefaultDirName={autopf}\{#MyAppName}
-OutputBaseFilename=神秘红薯管理器
+OutputBaseFilename=神秘红薯管理器 v{#MyAppVersion}
+OutputDir=.
+LicenseFile=LICENSE
 SetupIconFile=icon.ico
 [Files]
-Source: "...\dist\SweetPotatoClient-Manager\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "...\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "dist\SweetPotatoClient-Manager\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 ```
 
-新增文件/DLL/子目录自动打包。
+`build-installer.ps1` 从 `VERSION` 同步 `MyAppVersion`。当前输出：
+
+```text
+神秘红薯管理器 v0.2.5-02500.exe
+```
+
+新增文件/DLL/子目录自动打包；路径为脚本相对路径，项目整体迁移不需要改绝对路径。
 
 ### 15.3 一键构建
 
@@ -659,11 +712,11 @@ Source: "...\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 ## 16. 构建尺寸参考
 
-`v0.2.4-02301` 自包含：
+`v0.2.5-02500` 自包含：
 
 ```text
-dist：约 216.95 MB / 520 文件
-安装包：约 60.78 MB
+dist：约 217.04 MB / 523 文件
+安装包：约 60.82 MB
 ```
 
 `v0.2.2-02201` framework-dependent：
@@ -680,8 +733,8 @@ dist：约 115.98 MB / 238 文件
 3. submodule/gitlink、Windows symlink 语义尚未实现；遇到 `160000` 会跳过。
 4. 没有 manifest 时先用 tree-only 基线；若本地缺少 tracked 文件，仍可能回退完整快照。
 5. 恢复是覆盖式，不删除 manifest 之外的本地额外文件。
-6. Manager 自更新要求 Release 上传构建脚本生成的 WinUI 目录 zip；代码已支持，资产上传是发布步骤。
+6. Manager 自更新读取 GitHub 主 Release、gh-proxy 和 Forgejo 备用 Release；当前 v0.2.5-02500 已上传目录 zip。
 7. 自签名证书其他机器可能显示未知发布者。
 8. 客户端仓库约 2.3 GB，首次安装/恢复耗时取决于网络。
-9. 真实客户端从 `8e87926` 首次更新可能因缺少 `git/` tracked 文件回退完整快照。
+9. 启动页只实现版本 JSON 参数、离线玩家与 Java 启动；未实现 Microsoft/第三方登录、PCL 高级资源管理。\n9.1 客户端识别只认 `SweetPotatoClient.json`/`.jar`，不识别其他 Minecraft 实例。\n9.2 开发人员模式目前只写入配置，具体调试入口后续扩展。
 10. `v0.2.2-02201` 及更早的 framework-dependent 安装包仍依赖 Windows App Runtime；应使用 `v0.2.2-02202` 及以后。

@@ -4,152 +4,138 @@ SweetPotatoClient 的 Windows 原生 Manager，WinUI 3 / C#/.NET。
 
 **不使用 Git 可执行文件，不依赖 Java，不使用 WebUI、Gradle 或自解压启动器。**
 
-客户端安装与更新使用项目内置的最小 **Git smart HTTP v2 fetch** 实现：
+## 项目位置
 
 ```text
-ls-refs
-→ 协商 have
-→ 下载 packfile（side-band-64k）
-→ 解析 commit/tree/blob 与 ofs/ref delta
-→ 写入工作区
+D:\lsfdc\Projects\SweetPotatoClient-Manager
 ```
 
-不创建 `.git` 对象库，只保留轻量：
+## 五个页面
 
-```text
-.sweetpotato/manifest.json
-.sweetpotato/trees/*.tree
-version.txt
-```
+| 页面 | 作用 |
+|---|---|
+| 首页 | 玩家、客户端、版本、更新状态等基本信息 |
+| 启动 | 只启动配置目录中的 SweetPotatoClient，不扫描其他 Minecraft 实例 |
+| 安装 | 安装 SweetPotatoClient 整合包，检查/更新当前客户端 |
+| 工具 | 开发人员模式、PCL 配置、日志等占位工具 |
+| 关于 | 版本、主/备仓库、贡献者、更新检查 |
 
-## 运行要求
-
-- Windows 10 1809+，x64
-- .NET 与 Windows App SDK 1.8 均已自包含，无需额外安装运行时
-- 首次安装/恢复需要下载仓库 pack；客户端仓库约 2.3 GB
+启动页是 WinUI 重新设计，不复用 PCL-CE 的 Avalonia 顶栏；只复用 Minecraft 启动参数逻辑。
 
 ## 首次启动
 
-检测不到 `config.yaml` 时，会弹窗询问：
+检测不到 `config.yaml` 时弹窗询问：
 
 - 玩家名
 - 客户端目录
+- **开发人员模式**复选框（写入配置）
 
-配置位置优先使用程序目录：
+配置写入：
 
 ```text
 Config/config.yaml
 ```
 
-安装在 `C:\Program Files` 等不可写目录时自动回退到：
+安装到 `Program Files` 时回退：
 
 ```text
 %LOCALAPPDATA%\SweetPotatoClient-Manager\Config\config.yaml
 ```
 
-## Git 流式安装与更新
+## 客户端识别
 
-### 安装
+Manager 只识别：
 
-1. `GET /info/refs?service=git-upload-pack` 发现 protocol v2
-2. `ls-refs` 获取 `refs/heads/main`
-3. `fetch` 请求 `want <latest>`、`deepen 1`，下载 shallow pack
-4. 解析 pack，重建 commit → tree → blob
-5. 写入空客户端目录
-6. 写 `version.txt` 和 `.sweetpotato/manifest.json`
+```text
+SweetPotatoClient.json
+或 SweetPotatoClient.jar
+```
 
-### 增量更新
+标识文件所在的目录，不通过 `mods/`、`options.txt` 等特征猜测，也不会把 `versions/` 下的其他实例当成 SweetPotatoClient。
 
-1. 读取 `.sweetpotato/manifest.json` 的当前 commit/tree/文件清单
-2. `ls-refs` 获取最新 commit
-3. `fetch` 发送 `want <latest>`、`have <local>`、`shallow <local>`
-4. 只下载变更对象的 pack
-5. 用 tree 缓存解析未变更子树
-6. 对比新旧清单，写入/删除/重命名文件
-7. 更新 manifest 和 `version.txt`
+启动页只启动配置目录中的这一个客户端。
 
-相比 archive zip：
+## Git 流式安装/更新
 
-- 不下载完整 zip
-- 不把完整 zip 解压到临时目录再复制
-- pack 通过 HTTP 流式读取
-- 增量更新只传输变更对象
+- 内置 Git smart HTTP v2 fetch，无 Git 可执行文件
+- `.sweetpotato/manifest.json` + tree/commit 缓存
+- thin-pack、pack SHA-1 校验、tree-only 基线
+- 安装/更新仍会保护 `options.txt` 和 PCL 配置
+- 下载/安装页负责客户端安装和更新
 
-### 旧版兼容
+## 远程仓库与更新回退
 
-- 检测到客户端 `.git`：读取 HEAD 哈希，写 `version.txt`，删除 `.git` 和旧环境变量
-- 没有 manifest 的旧客户端：首次更新会回退到完整 Git 快照建立 manifest
-- `version.txt` 缺失/损坏：提示后从上游完整 Git 快照恢复
+主仓库：
 
-更新/恢复仍会备份并恢复 `options.txt`，并自动解锁/回锁 PCL 配置。
+```text
+https://github.com/lsfdc233/SweetPotatoClient-Manager
+```
 
-## Windows 原生通知
+备用：
 
-已接入：
+```text
+https://git.lsfstudio.top:21619/LiSFeDCo/SweetPotatoClient-Updater
+```
 
-- 安装首版本开始/完成/失败
-- 客户端更新开始/完成/失败
-- 客户端恢复开始/完成/失败
-- 发现 Manager 更新
-- Manager 下载开始/完成/失败
+国内加速：
 
-通知失败只写日志，不阻断主流程。
+```text
+https://gh-proxy.com/
+```
 
-## 构建安装包
+Manager 检查更新顺序：
+
+```text
+GitHub 主仓库
+→ GitHub 资产经 gh-proxy
+→ Forgejo 备用仓库
+```
+
+任一源失败自动尝试下一个；贡献者从 GitHub 主仓库拉取。
+
+当前 GH Release：
+
+```text
+v0.2.5-02500
+```
+
+包含版本化和自更新 zip。
+
+## 构建
 
 ```powershell
 .\build-installer.ps1
 ```
 
-脚本会自动：
+脚本自动：
 
 1. 读取 `VERSION`
-2. 同步修改 Inno 的 `MyAppVersion`
+2. 同步 Inno `MyAppVersion`
 3. 构建自包含程序目录
-4. 签名应用 exe
-5. Inno Setup 7 编译安装包
-6. 签名安装包
+4. 签名 exe
+5. 生成 Manager 自更新目录 zip
+6. Inno Setup 7 编译
+7. 签名安装包
 
-输出：
-
-```text
-神秘红薯管理器.exe
-```
-
-安装目录：
+输出示例：
 
 ```text
-C:\Program Files\神秘红薯管理器
+神秘红薯管理器 v0.2.5-02500.exe
 ```
 
-Inno `[Files]` 使用目录通配；新增文件/子目录会自动打包。
-
-## 签名
-
-- 自签名证书：`CN=LiSFeDCo_`
-- PFX/密码在 `signing/`，已被 git 忽略
-- 应用和安装包均签名
-- 其他玩家电脑默认仍可能显示未知发布者
+安装包文件名由版本号动态生成。
 
 ## 文档
 
-- [docs/README.md](docs/README.md)：文档索引
-- [docs/technical.md](docs/technical.md)：Git 协议、pack 解析、安装/更新、构建
-- [docs/changelog.md](docs/changelog.md)：当前版本更新日志
-- [docs/development-rules.md](docs/development-rules.md)：开发/构建/发布规则
-- [docs/handoff.md](docs/handoff.md)：当前状态与交接
-- [docs/old-version/README.md](docs/old-version/README.md)：≤ v0.0.7-00731 旧更新器
+- [docs/README.md](docs/README.md)
+- [docs/technical.md](docs/technical.md)
+- [docs/changelog.md](docs/changelog.md)
+- [docs/development-rules.md](docs/development-rules.md)
+- [docs/handoff.md](docs/handoff.md)
+- [docs/old-version/README.md](docs/old-version/README.md)
 
 ## 当前版本
 
 ```text
-v0.2.4-02301
+v0.2.5-02500
 ```
-
-- 客户端安装/更新：内置 Git smart HTTP v2 fetch
-- 无 Git 可执行文件、无 `.git`
-- 轻量 `.sweetpotato` manifest/tree 缓存
-- 安装包自带 .NET + Windows App SDK
-- 启动默认页：总览
-- 深色可滚动更新弹窗
-- 安装版配置自动回退 LocalAppData
