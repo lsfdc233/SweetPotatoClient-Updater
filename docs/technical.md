@@ -1,7 +1,7 @@
 # 技术文档
 
 > 适用：SweetPotatoClient-Manager `v0.2.5-02500`  
-> 代码基线：`main` @ `b3773a0`（v0.2.5-02500）；文档提交后 HEAD 会前进  
+> 代码基线：`main` @ `6e416f6`（v0.2.5-02500）；文档提交后 HEAD 会前进  
 > 旧版（≤ `v0.0.7-00731`）请看 [old-version/technical.md](old-version/technical.md)，不要混用。
 
 ## 1. 总体架构
@@ -716,7 +716,7 @@ Source: "icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 ```text
 dist：约 217.04 MB / 523 文件
-安装包：约 60.82 MB
+安装包：约 60.81 MB
 ```
 
 `v0.2.2-02201` framework-dependent：

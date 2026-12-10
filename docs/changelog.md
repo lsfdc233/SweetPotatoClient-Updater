@@ -24,7 +24,7 @@
 | `v0.2.2-02202` | `3387f3d` | Windows App SDK 自包含，修复缺运行时 | WinUI 3 |
 | `v0.2.3-02202` | `42ab257` | 内置 Git smart HTTP v2 流式 fetch | WinUI 3 |
 | `v0.2.4-02301` | `90a11ff` | thin-pack、pack 校验、tree-only 基线、Release zip | WinUI 3 |
-| `v0.2.5-02500` | `b3773a0` | 五页 UI、启动页、开发人员模式、双仓库/加速 | WinUI 3 |
+| `v0.2.5-02500` | `6e416f6` | 五页 UI、启动页、开发人员模式、双仓库/加速 | WinUI 3 |
 
 > `v0.0.8-00802` 的 tag 指向 `48bf0af`；该版本的功能提交从 `17d35b1` 开始，随后有 `cabc7c3`、`b6c9503`、`bf69177`、`f509461`、`38daf84` 等修复。
 
@@ -287,8 +287,8 @@ Version 1.8 (MSIX package version >= 8000.994.2142.0)
 - Inno 输出按版本动态生成：
   - `神秘红薯管理器 v0.2.5-02500.exe`
 - 生产产物：
-  - 安装包：60.82 MB，SHA-256 `10793f775ef021e19fc538a346dc6d5bc57ccdd1e398a89a46229ec3307a7087`
-  - 自更新 zip：约 91.95 MB，SHA-256 `9797a9a437cc867bb7e38b80bdec227b3b8ea7038a5573577f5303638058a670`
+  - 安装包：60.81 MB，SHA-256 `01bf7e0072cf476ecaa7896d7c9495742aab61b926286f71ece13de748f043c5`
+  - 自更新 zip：约 87.69 MB，SHA-256 `5c586fdafb1e368263c351f4a072677737202b8424fbdf54213b974e58f76274`
 
 ## 三、Tag 修正记录
 
@@ -317,7 +317,7 @@ Version 1.8 (MSIX package version >= 8000.994.2142.0)
 | `v0.2.2-02202` | `3387f3d` | 自包含 Windows App SDK |
 | `v0.2.3-02202` | `42ab257` | 内置 Git smart HTTP v2 流式 fetch |
 | `v0.2.4-02301` | `90a11ff` | thin、校验、tree-only 基线、Release zip |
-| `v0.2.5-02500` | `b3773a0` | 五页 UI、启动页、开发人员模式、双仓库/加速 |
+| `v0.2.5-02500` | `6e416f6` | 五页 UI、启动页、开发人员模式、双仓库/加速 |
 
 
 

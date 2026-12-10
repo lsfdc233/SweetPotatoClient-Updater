@@ -3,7 +3,7 @@
 本目录是 **SweetPotatoClient-Manager**（WinUI 3 / C# 原生管理器）的当前技术文档、更新日志和开发规则。
 
 > 当前版本：`v0.2.5-02500`  
-> 代码基线：`main` @ `b3773a0`（v0.2.5-02500；文档提交后 HEAD 会前进）  
+> 代码基线：`main` @ `6e416f6`（v0.2.5-02500；文档提交后 HEAD 会前进）  
 > 最后整理：2026-12-09
 
 ## 1. 文档索引
@@ -80,7 +80,7 @@ SweetPotatoClient 的 Windows 原生管理器，负责：
 | .NET | 自包含 |
 | Windows App SDK | 1.8，自包含 |
 | 应用目录 | 约 217.04 MB / 523 文件 |
-| 安装包 | `神秘红薯管理器 v0.2.5-02500.exe`，约 60.82 MB |
+| 安装包 | `神秘红薯管理器 v0.2.5-02500.exe`，约 60.81 MB |
 | 安装目录 | `C:\Program Files\神秘红薯管理器`（默认） |
 | 签名 | 自签名证书 `CN=LiSFeDCo_`，应用 exe 与安装包均签名 |
 
@@ -92,7 +92,7 @@ SweetPotatoClient 的 Windows 原生管理器，负责：
 Required components of the Windows App Runtime are missing
 ```
 
-`v0.2.2-02202` 将 `WindowsAppSDKSelfContained` 设为 `true`，Windows App SDK 运行时随程序目录分发，因此安装包从约 33.8 MB 增大到约 60.82 MB；`v0.2.5-02500` 保持自包含。
+`v0.2.2-02202` 将 `WindowsAppSDKSelfContained` 设为 `true`，Windows App SDK 运行时随程序目录分发，因此安装包从约 33.8 MB 增大到约 60.81 MB；`v0.2.5-02500` 保持自包含。
 
 ## 4. 快速入口
 

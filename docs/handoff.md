@@ -1,7 +1,7 @@
 # 当前状态与交接
 
 > 功能版本：`v0.2.5-02500`  
-> 代码基线：`main` @ `b3773a0`，tag `v0.2.5-02500`  
+> 代码基线：`main` @ `6e416f6`，tag `v0.2.5-02500`  
 > 项目路径：`D:\lsfdc\Projects\SweetPotatoClient-Manager`  
 > 整理时间：2026-12-10
 
@@ -17,12 +17,12 @@
 | 安装/更新 | 内置 Git smart HTTP v2 fetch |
 | 开发人员模式 | 首次启动复选框，写入 config.yaml |
 | 应用目录 | 约 217.04 MB / 523 文件 |
-| 安装包 | `神秘红薯管理器 v0.2.5-02500.exe`，约 60.82 MB |
-| 安装包 SHA-256 | `10793f775ef021e19fc538a346dc6d5bc57ccdd1e398a89a46229ec3307a7087` |
+| 安装包 | `神秘红薯管理器 v0.2.5-02500.exe`，约 60.81 MB |
+| 安装包 SHA-256 | `01bf7e0072cf476ecaa7896d7c9495742aab61b926286f71ece13de748f043c5` |
 | 应用签名 | Valid |
 | 安装包签名 | Valid |
-| Manager 自更新 zip | `dist/SweetPotatoClient-Manager-v0.2.5-02500.zip`，约 91.95 MB |
-| 自更新 zip SHA-256 | `9797a9a437cc867bb7e38b80bdec227b3b8ea7038a5573577f5303638058a670` |
+| Manager 自更新 zip | `dist/SweetPotatoClient-Manager-v0.2.5-02500.zip`，约 87.69 MB |
+| 自更新 zip SHA-256 | `5c586fdafb1e368263c351f4a072677737202b8424fbdf54213b974e58f76274` |
 | 主仓库 | `https://github.com/lsfdc233/SweetPotatoClient-Manager` |
 | 备用仓库 | `https://git.lsfstudio.top:21619/LiSFeDCo/SweetPotatoClient-Updater` |
 | 国内加速 | `https://gh-proxy.com/` |
